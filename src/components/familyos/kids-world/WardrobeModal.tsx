@@ -213,7 +213,7 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
                   const canAfford = spendablePoints >= item.cost;
 
                   return (
-                    <div
+                    <div role="button" tabIndex={0} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); event.currentTarget.click(); } }}
                       key={item.id}
                       onClick={() => handleToggleItem(item)}
                       className={`p-2.5 rounded-xl border flex flex-col justify-between transition cursor-pointer relative ${

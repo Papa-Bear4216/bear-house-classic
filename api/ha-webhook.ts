@@ -3,6 +3,7 @@
  */
 export const config = { runtime: 'edge' };
 
+import { randomUnit } from '../src/lib/random';
 import { dbGet, dbSet, resolveHouseholdIdByWebhookToken } from './_db.js';
 import { notifyIFTTT, notifyPush } from './_notify.js';
 import { checkRateLimit } from './_rateLimit.js';
@@ -11,7 +12,7 @@ import { json as j, serverError } from './_responseHelpers.js';
 
 import { handleCorsPreflight } from './_cors.js';
 import { webhookToken } from './_webhookToken.js';
-function uid() { return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`; }
+function uid() { return `${Date.now()}-${randomUnit().toString(36).slice(2, 9)}`; }
 
 async function appendTask(householdId: string, task: object) {
   const existing: any[] = (await dbGet('household_tasks', householdId)) ?? [];

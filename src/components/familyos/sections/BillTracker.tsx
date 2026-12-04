@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import React, { useState, useEffect } from 'react';
 import { Plus, Trash2, CheckCircle2, RotateCcw, RefreshCw, Receipt, CreditCard, DollarSign } from 'lucide-react';
 import { loadJSON, saveJSON, uid, canDelete, dateInputValue, parseDateInput, nextRecurrence } from '@/lib/familyos';
@@ -23,6 +24,7 @@ interface Bill {
 }
 
 const BillTracker: React.FC = () => {
+  const formFieldId = useId();
   const { currentUser, currentRole } = useAppContext();
   const [bills, setBills] = useState<Bill[]>(() => loadJSON(STORAGE_KEY, []));
   const [showForm, setShowForm] = useState(false);
@@ -172,18 +174,18 @@ const BillTracker: React.FC = () => {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="col-span-1 sm:col-span-2">
-              <label className="text-slate-400 text-xs uppercase tracking-wider font-semibold mb-1 block">Bill name</label>
-              <input 
+              <label htmlFor={formFieldId + '-bill-name-1'} className="text-slate-400 text-xs uppercase tracking-wider font-semibold mb-1 block">Bill name</label>
+              <input id={formFieldId + '-bill-name-1'}
                 value={name} 
                 onChange={e => setName(e.target.value)} 
                 placeholder="e.g. Electric utility, Fiber internet" 
                 className="w-full bg-slate-800/80 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-500 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 outline-none transition" 
-                autoFocus 
+
               />
             </div>
             <div>
-              <label className="text-slate-400 text-xs uppercase tracking-wider font-semibold mb-1 block">Amount ($)</label>
-              <input 
+              <label htmlFor={formFieldId + '-amount-2'} className="text-slate-400 text-xs uppercase tracking-wider font-semibold mb-1 block">Amount ($)</label>
+              <input id={formFieldId + '-amount-2'}
                 type="number" 
                 value={amount} 
                 onChange={e => setAmount(e.target.value)} 
@@ -192,8 +194,8 @@ const BillTracker: React.FC = () => {
               />
             </div>
             <div>
-              <label className="text-slate-400 text-xs uppercase tracking-wider font-semibold mb-1 block">Due date</label>
-              <input 
+              <label htmlFor={formFieldId + '-due-date-3'} className="text-slate-400 text-xs uppercase tracking-wider font-semibold mb-1 block">Due date</label>
+              <input id={formFieldId + '-due-date-3'}
                 type="date" 
                 value={dueDate} 
                 onChange={e => setDueDate(e.target.value)} 

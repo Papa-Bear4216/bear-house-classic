@@ -13,10 +13,11 @@ interface AlertModalProps {
 const AlertModal: React.FC<AlertModalProps> = ({ open, title, body, accent = 'indigo', loading, onClose }) => {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in">
+      <button type="button" tabIndex={-1} aria-label="Close dialog" className="absolute inset-0" onClick={onClose} />
       <div
         className={`bg-slate-800 border border-${accent}-500/40 rounded-2xl p-6 max-w-lg w-full shadow-2xl shadow-${accent}-500/20`}
-        onClick={(e) => e.stopPropagation()}
+        role="dialog" aria-label="Alert"
       >
         <div className="flex items-start justify-between mb-4">
           <div className="flex items-center gap-3">

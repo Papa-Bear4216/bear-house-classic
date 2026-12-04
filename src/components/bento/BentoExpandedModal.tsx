@@ -33,7 +33,7 @@ export const BentoExpandedModal: React.FC<BentoExpandedModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 md:p-6 lg:p-8"
     >
       {/* Background Overlay Backdrop: Click anywhere to collapse */}
-      <div
+      <button type="button" tabIndex={-1} aria-label="Close expanded module"
         onClick={collapseModule}
         className="fixed inset-0 bg-slate-950/85 backdrop-blur-xl transition-opacity duration-300 ease-out animate-in fade-in"
       />

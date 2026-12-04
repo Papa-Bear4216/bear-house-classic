@@ -213,13 +213,13 @@ const AppLayout: React.FC = () => {
                     <div className="p-1">
                       <div className="text-[10px] uppercase font-bold text-cyan-400 px-2 py-1">Chores</div>
                       {searchResults.tasks.map((t) => (
-                        <div
+                        <button type="button"
                           key={t.id}
-                          className="px-3 py-2 text-sm text-slate-200 hover:bg-white/10 rounded-xl cursor-pointer transition"
+                          className="block w-full text-left px-3 py-2 text-sm text-slate-200 hover:bg-white/10 rounded-xl cursor-pointer transition"
                           onClick={() => setSearch('')}
                         >
                           {t.text}
-                        </div>
+                        </button>
                       ))}
                     </div>
                   )}
@@ -227,13 +227,13 @@ const AppLayout: React.FC = () => {
                     <div className="p-1 border-t border-white/10">
                       <div className="text-[10px] uppercase font-bold text-sky-400 px-2 py-1">Promises</div>
                       {searchResults.promises.map((p) => (
-                        <div
+                        <button type="button"
                           key={p.id}
-                          className="px-3 py-2 text-sm text-slate-200 hover:bg-white/10 rounded-xl cursor-pointer transition"
+                          className="block w-full text-left px-3 py-2 text-sm text-slate-200 hover:bg-white/10 rounded-xl cursor-pointer transition"
                           onClick={() => setSearch('')}
                         >
                           <span className="text-sky-400 mr-2 font-semibold">{p.person}</span>{p.text}
-                        </div>
+                        </button>
                       ))}
                     </div>
                   )}

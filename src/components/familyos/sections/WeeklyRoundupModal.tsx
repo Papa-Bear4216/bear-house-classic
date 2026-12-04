@@ -78,7 +78,7 @@ export const WeeklyRoundupModal: React.FC<WeeklyRoundupModalProps> = ({
         // User cancelled share
       }
     } else {
-      handleCopy();
+      void handleCopy();
     }
   };
 

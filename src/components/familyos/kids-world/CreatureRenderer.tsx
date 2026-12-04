@@ -1,3 +1,4 @@
+import { randomUnit } from '../../../lib/random';
 import React, { useState } from 'react';
 import { CREATURE_ROSTER, type CreatureSpec, type KidMonsterProfile } from '@/lib/monsterDenData';
 import { monsterAudio } from '@/lib/monsterDenAudio';
@@ -35,7 +36,7 @@ export const CreatureRenderer: React.FC<CreatureRendererProps> = ({
     monsterAudio.playSound('squeak');
 
     // Spawn floating heart
-    const newHeart = { id: Date.now() + Math.random(), x: 45 + Math.random() * 20, y: 30 };
+    const newHeart = { id: Date.now() + randomUnit(), x: 45 + randomUnit() * 20, y: 30 };
     setHearts((prev) => [...prev.slice(-3), newHeart]);
     setTimeout(() => {
       setHearts((prev) => prev.filter((h) => h.id !== newHeart.id));
@@ -46,7 +47,7 @@ export const CreatureRenderer: React.FC<CreatureRendererProps> = ({
   };
 
   return (
-    <div
+    <div role={interactive ? "button" : undefined} tabIndex={interactive ? 0 : undefined} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); event.currentTarget.click(); } }}
       className={`relative select-none flex items-center justify-center ${interactive ? 'cursor-pointer' : ''}`}
       style={{ width: size, height: size }}
       onClick={handlePointerDown}

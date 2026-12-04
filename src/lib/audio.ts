@@ -1,6 +1,7 @@
 // src/lib/audio.ts
 // Pure client-side Web Audio API synthesizer for retro chimes and celebrations
 
+import { randomUnit } from './random';
 class AudioSynth {
   private ctx: AudioContext | null = null;
 
@@ -96,19 +97,19 @@ export function triggerConfetti() {
   const particlesCount = 75;
   for (let i = 0; i < particlesCount; i++) {
     const p = document.createElement('div');
-    const size = Math.random() * 8 + 6;
+    const size = randomUnit() * 8 + 6;
     p.style.width = `${size}px`;
     p.style.height = `${size}px`;
-    p.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+    p.style.backgroundColor = colors[Math.floor(randomUnit() * colors.length)];
     p.style.position = 'absolute';
-    p.style.borderRadius = Math.random() > 0.5 ? '50%' : '0%';
+    p.style.borderRadius = randomUnit() > 0.5 ? '50%' : '0%';
 
     p.style.left = '50%';
     p.style.bottom = '-10px';
 
-    const angle = (Math.random() * 120 + 30) * (Math.PI / 180);
-    const speed = Math.random() * 15 + 10;
-    const vx = Math.cos(angle) * speed * (Math.random() > 0.5 ? 1 : -1);
+    const angle = (randomUnit() * 120 + 30) * (Math.PI / 180);
+    const speed = randomUnit() * 15 + 10;
+    const vx = Math.cos(angle) * speed * (randomUnit() > 0.5 ? 1 : -1);
     const vy = -Math.sin(angle) * speed - 10;
 
     container.appendChild(p);

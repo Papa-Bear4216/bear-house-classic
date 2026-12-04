@@ -10,12 +10,13 @@
 // member's reach at the database RLS layer, not just hidden in the UI. See
 // supabase/migrations/*_scope_family_data_by_owner.sql.
 
+import { randomUnit } from '../src/lib/random';
 import { dbGet, dbSet } from './_db.js';
 import { fetchAccounts } from './_simplefin.js';
 import { detectRecurring } from './_subscriptions.js';
 import { categorize } from './_categorize.js';
 
-function makeId() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36); }
+function makeId() { return randomUnit().toString(36).slice(2, 10) + Date.now().toString(36); }
 
 export type MemberSyncResult = {
   synced: number;

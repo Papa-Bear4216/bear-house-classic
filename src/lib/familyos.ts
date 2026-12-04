@@ -1,4 +1,6 @@
 // Family OS shared utilities, constants, and storage helpers
+import { extractJson } from './structuredText';
+import { randomUnit } from './random';
 import type { TopModule } from './navVisibility';
 import { apiUrl } from './api';
 export { authedFetch } from './householdAuth';
@@ -548,7 +550,7 @@ export function loadPantry(): PantryItem[] {
 export function saveJSON(key: string, value: unknown) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
-    pushToCloud(key, value);
+    void pushToCloud(key, value);
   } catch {
     // ignore
   }
@@ -638,7 +640,7 @@ export function resolveClaim(
 }
 
 export function uid() {
-  return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  return randomUnit().toString(36).slice(2, 10) + Date.now().toString(36);
 }
 
 export function daysBetween(a: number, b: number) {
@@ -834,8 +836,8 @@ export async function callGeminiVision(imageBase64: string, mediaType: string, p
 
 export function tryParseJSON<T>(text: string, fallback: T): T {
   try {
-    const match = text.match(/\{[\s\S]*\}/);
-    if (match) return JSON.parse(match[0]) as T;
+    const match = extractJson(text, '{');
+    if (match) return JSON.parse(match) as T;
   } catch {
     // ignore
   }

@@ -8,6 +8,7 @@
 // distinguishes "the model said Other" from "the call failed"). Calling the
 // provider layer directly means real key resolution and no auth mismatch.
 
+import { extractJson } from '../src/lib/structuredText';
 import { normalizeMerchant } from './_subscriptions.js';
 import { fetchAi } from './_streamBody.js';
 import { resolveAiKeys } from './_aiKeys.js';
@@ -27,9 +28,9 @@ ${merchants.map((m) => `- ${m}`).join('\n')}`;
     if (!anthropicKey && !geminiKey) return null; // no key configured — don't cache a guess
 
     const result = await fetchAi(CLAUDE_MODELS.haiku, '', [{ role: 'user', content: prompt }], 512, anthropicKey, geminiKey);
-    const jsonMatch = result.text.match(/\{[\s\S]*\}/);
+    const jsonMatch = extractJson(result.text, '{');
     if (!jsonMatch) return null; // malformed/truncated output — don't cache a guess
-    const parsed = JSON.parse(jsonMatch[0]);
+    const parsed = JSON.parse(jsonMatch);
     const out: Record<string, string> = {};
     for (const m of merchants) {
       const c = parsed[m];

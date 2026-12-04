@@ -151,7 +151,7 @@ export function parseDateToDays(dateStr: string): number {
     return NaN;
   }
   const [y, m, d] = dateStr.split('-').map(Number);
-  if (isNaN(y) || isNaN(m) || isNaN(d) || m < 1 || m > 12 || d < 1 || d > 31) {
+  if (Number.isNaN(Number(y)) || Number.isNaN(Number(m)) || Number.isNaN(Number(d)) || m < 1 || m > 12 || d < 1 || d > 31) {
     return NaN;
   }
   return Math.floor(Date.UTC(y, m - 1, d) / (1000 * 60 * 60 * 24));
@@ -215,7 +215,7 @@ export function getHouseForDate(
 
   const anchorDays = parseDateToDays(schedule.startDate);
   const targetDays = parseDateToDays(dateStr);
-  if (isNaN(anchorDays) || isNaN(targetDays)) {
+  if (Number.isNaN(Number(anchorDays)) || Number.isNaN(Number(targetDays))) {
     return 'primary';
   }
 
@@ -238,7 +238,7 @@ export function resolveCustomPatternHouse(
   const config = schedule.customConfig || DEFAULT_NON_TRADITIONAL_CONFIG;
   const anchorDays = parseDateToDays(schedule.startDate);
   const targetDays = parseDateToDays(dateStr);
-  if (isNaN(anchorDays) || isNaN(targetDays)) {
+  if (Number.isNaN(Number(anchorDays)) || Number.isNaN(Number(targetDays))) {
     return config.bedtimeOvernightParent || 'primary';
   }
 
@@ -323,7 +323,7 @@ export function getCustodyDayDetails(
   childName?: string,
 ): CustodyDayDetails {
   const days = parseDateToDays(dateStr);
-  const dayOfWeek = isNaN(days) ? 0 : ((days + 4) % 7 + 7) % 7;
+  const dayOfWeek = Number.isNaN(Number(days)) ? 0 : ((days + 4) % 7 + 7) % 7;
   const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const dayName = dayNames[dayOfWeek] || 'Day';
   const isWeekend = dayOfWeek === 5 || dayOfWeek === 6 || dayOfWeek === 0;
@@ -603,7 +603,7 @@ export function calculateOvernights(
   const startDays = parseDateToDays(startDateStr);
   const endDays = parseDateToDays(endDateStr);
 
-  if (isNaN(startDays) || isNaN(endDays) || startDays > endDays) {
+  if (Number.isNaN(Number(startDays)) || Number.isNaN(Number(endDays)) || startDays > endDays) {
     return {
       primary: 0,
       secondary: 0,

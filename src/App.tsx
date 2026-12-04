@@ -93,7 +93,7 @@ const App = () => {
       }
       const sessionMs = performance.now() - loadStart;
       setAuthState('ready');
-      pullFromCloud(result.householdId).finally(() => {
+      void pullFromCloud(result.householdId).catch(() => undefined).finally(() => {
         setSyncReady(true);
         const totalMs = performance.now() - loadStart;
         authedFetch('/api/client-metric', {
@@ -111,6 +111,10 @@ const App = () => {
       });
       unsubRealtimeRef.current?.();
       unsubRealtimeRef.current = subscribeToRealtime(result.householdId);
+    }).catch(() => {
+      initialCheckDone.current = true;
+      setAuthState((prev) => (prev === 'loading' ? 'signed_out' : prev));
+      setSyncReady(true);
     });
 
     return () => unsubRealtimeRef.current?.();

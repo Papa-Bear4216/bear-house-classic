@@ -94,7 +94,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; onLogout?: () =>
       setHouseholdMembers(users);
     };
 
-    loadUserAndHousehold();
+    void loadUserAndHousehold();
   }, []);
 
   const toggleSidebar = () => {
@@ -102,7 +102,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; onLogout?: () =>
   };
 
   const logout = useCallback(() => {
-    signOut();
+    signOut().catch(() => console.warn('Could not complete household sign-out.'));
     setCurrentUserState(null);
     setCurrentRoleState(null);
     setHouseholdMembers([]);

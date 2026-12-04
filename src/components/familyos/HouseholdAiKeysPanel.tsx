@@ -30,7 +30,7 @@ export function HouseholdAiKeysPanel() {
     }
   };
 
-  useEffect(() => { refresh(); }, []);
+  useEffect(() => { void refresh(); }, []);
 
   const save = async (provider: 'anthropic' | 'gemini') => {
     const apiKey = drafts[provider].trim();

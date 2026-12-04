@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import React, { useState, useEffect } from 'react';
 import { Plus, Trash2, Pill, Calendar, Heart, CheckCircle2, Clock, Check, X } from 'lucide-react';
 import { loadJSON, saveJSON, uid, canDelete, KEYS } from '@/lib/familyos';
@@ -94,6 +95,7 @@ export interface DoseLogEntry {
 }
 
 export const MedsTab: React.FC<{ isAdm: boolean; people: string[] }> = ({ isAdm, people: FAMILY_MEMBERS }) => {
+  const formFieldId = useId();
   const { currentUser } = useAppContext();
   const [meds, setMeds] = useState<Medication[]>(() => loadJSON('familyos_medications', []));
   const [doses, setDoses] = useState<DoseLogEntry[]>(() => loadJSON(KEYS.medDoses, []));
@@ -222,32 +224,32 @@ export const MedsTab: React.FC<{ isAdm: boolean; people: string[] }> = ({ isAdm,
         <div className="bg-bark-700/60 border border-cream-400/10 rounded-xl p-3 space-y-2">
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Person</label>
-              <select value={person} onChange={e => setPerson(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring">
+              <label htmlFor={formFieldId + '-person-1'} className="text-cream-400/60 text-xs mb-1 block">Person</label>
+              <select id={formFieldId + '-person-1'} value={person} onChange={e => setPerson(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring">
                 {FAMILY_MEMBERS.map(p => <option key={p}>{p}</option>)}
               </select>
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Medication name</label>
-              <input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Metformin" className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" autoFocus />
+              <label htmlFor={formFieldId + '-medication-name-2'} className="text-cream-400/60 text-xs mb-1 block">Medication name</label>
+              <input id={formFieldId + '-medication-name-2'} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Metformin" className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Dosage</label>
-              <input value={dosage} onChange={e => setDosage(e.target.value)} placeholder="e.g. 500mg" className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
+              <label htmlFor={formFieldId + '-dosage-3'} className="text-cream-400/60 text-xs mb-1 block">Dosage</label>
+              <input id={formFieldId + '-dosage-3'} value={dosage} onChange={e => setDosage(e.target.value)} placeholder="e.g. 500mg" className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Frequency</label>
-              <select value={frequency} onChange={e => setFrequency(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring">
+              <label htmlFor={formFieldId + '-frequency-4'} className="text-cream-400/60 text-xs mb-1 block">Frequency</label>
+              <select id={formFieldId + '-frequency-4'} value={frequency} onChange={e => setFrequency(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring">
                 {FREQUENCIES.map(f => <option key={f}>{f}</option>)}
               </select>
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Next refill</label>
-              <input type="date" value={nextRefill} onChange={e => setNextRefill(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring" />
+              <label htmlFor={formFieldId + '-next-refill-5'} className="text-cream-400/60 text-xs mb-1 block">Next refill</label>
+              <input id={formFieldId + '-next-refill-5'} type="date" value={nextRefill} onChange={e => setNextRefill(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring" />
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Notes</label>
-              <input value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional" className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
+              <label htmlFor={formFieldId + '-notes-6'} className="text-cream-400/60 text-xs mb-1 block">Notes</label>
+              <input id={formFieldId + '-notes-6'} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional" className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
             </div>
           </div>
           <div className="flex gap-2 justify-end">
@@ -272,8 +274,8 @@ export const MedsTab: React.FC<{ isAdm: boolean; people: string[] }> = ({ isAdm,
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <div>
-              <label className="text-[11px] text-cream-400/70 block mb-0.5">Administered By</label>
-              <input
+              <label htmlFor={formFieldId + '-administered-by-7'} className="text-[11px] text-cream-400/70 block mb-0.5">Administered By</label>
+              <input id={formFieldId + '-administered-by-7'}
                 value={doseGivenBy}
                 onChange={e => setDoseGivenBy(e.target.value)}
                 placeholder="Parent name"
@@ -281,8 +283,8 @@ export const MedsTab: React.FC<{ isAdm: boolean; people: string[] }> = ({ isAdm,
               />
             </div>
             <div>
-              <label className="text-[11px] text-cream-400/70 block mb-0.5">Dose Amount</label>
-              <input
+              <label htmlFor={formFieldId + '-dose-amount-8'} className="text-[11px] text-cream-400/70 block mb-0.5">Dose Amount</label>
+              <input id={formFieldId + '-dose-amount-8'}
                 value={doseAmount}
                 onChange={e => setDoseAmount(e.target.value)}
                 placeholder={loggingMed.dosage}
@@ -290,8 +292,8 @@ export const MedsTab: React.FC<{ isAdm: boolean; people: string[] }> = ({ isAdm,
               />
             </div>
             <div>
-              <label className="text-[11px] text-cream-400/70 block mb-0.5">Handoff Note (Optional)</label>
-              <input
+              <label htmlFor={formFieldId + '-handoff-note-optional-9'} className="text-[11px] text-cream-400/70 block mb-0.5">Handoff Note (Optional)</label>
+              <input id={formFieldId + '-handoff-note-optional-9'}
                 value={doseNote}
                 onChange={e => setDoseNote(e.target.value)}
                 placeholder="e.g. Given with breakfast"
@@ -427,6 +429,7 @@ export const MedsTab: React.FC<{ isAdm: boolean; people: string[] }> = ({ isAdm,
 };
 
 const ApptTab: React.FC<{ isAdm: boolean; people: string[] }> = ({ isAdm, people: FAMILY_MEMBERS }) => {
+  const formFieldId1 = useId();
   const [appts, setAppts] = useState<Appointment[]>(() => loadJSON('familyos_appointments', []));
   const [showForm, setShowForm] = useState(false);
   const [person, setPerson] = useState(FAMILY_MEMBERS[0] || '');
@@ -464,26 +467,26 @@ const ApptTab: React.FC<{ isAdm: boolean; people: string[] }> = ({ isAdm, people
         <div className="bg-bark-700/60 border border-cream-400/10 rounded-xl p-3 space-y-2">
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Who</label>
-              <select value={person} onChange={e => setPerson(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring">
+              <label htmlFor={formFieldId1 + '-who-10'} className="text-cream-400/60 text-xs mb-1 block">Who</label>
+              <select id={formFieldId1 + '-who-10'} value={person} onChange={e => setPerson(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring">
                 {FAMILY_MEMBERS.map(p => <option key={p}>{p}</option>)}
               </select>
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Type</label>
-              <input value={type} onChange={e => setType(e.target.value)} placeholder="Doctor, Dentist..." className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
+              <label htmlFor={formFieldId1 + '-type-11'} className="text-cream-400/60 text-xs mb-1 block">Type</label>
+              <input id={formFieldId1 + '-type-11'} value={type} onChange={e => setType(e.target.value)} placeholder="Doctor, Dentist..." className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Doctor / Provider</label>
-              <input value={doctor} onChange={e => setDoctor(e.target.value)} placeholder="Dr. Smith" className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
+              <label htmlFor={formFieldId1 + '-doctor-provider-12'} className="text-cream-400/60 text-xs mb-1 block">Doctor / Provider</label>
+              <input id={formFieldId1 + '-doctor-provider-12'} value={doctor} onChange={e => setDoctor(e.target.value)} placeholder="Dr. Smith" className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Date</label>
-              <input type="date" value={date} onChange={e => setDate(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring" autoFocus />
+              <label htmlFor={formFieldId1 + '-date-13'} className="text-cream-400/60 text-xs mb-1 block">Date</label>
+              <input id={formFieldId1 + '-date-13'} type="date" value={date} onChange={e => setDate(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring" />
             </div>
             <div className="col-span-2">
-              <label className="text-cream-400/60 text-xs mb-1 block">Notes</label>
-              <input value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional" className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
+              <label htmlFor={formFieldId1 + '-notes-14'} className="text-cream-400/60 text-xs mb-1 block">Notes</label>
+              <input id={formFieldId1 + '-notes-14'} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional" className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
             </div>
           </div>
           <div className="flex gap-2 justify-end">
@@ -542,6 +545,7 @@ const LUCY_TYPES: { id: LucyEntry['type']; label: string }[] = [
 ];
 
 const LucyTab: React.FC<{ isAdm: boolean }> = ({ isAdm }) => {
+  const formFieldId2 = useId();
   const [entries, setEntries] = useState<LucyEntry[]>(() => loadJSON('familyos_lucy', []));
   const [showForm, setShowForm] = useState(false);
   const [type, setType] = useState<LucyEntry['type']>('vet');
@@ -585,22 +589,22 @@ const LucyTab: React.FC<{ isAdm: boolean }> = ({ isAdm }) => {
         <div className="bg-bark-700/60 border border-cream-400/10 rounded-xl p-3 space-y-2">
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Type</label>
-              <select value={type} onChange={e => setType(e.target.value as LucyEntry['type'])} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring">
+              <label htmlFor={formFieldId2 + '-type-15'} className="text-cream-400/60 text-xs mb-1 block">Type</label>
+              <select id={formFieldId2 + '-type-15'} value={type} onChange={e => setType(e.target.value as LucyEntry['type'])} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring">
                 {LUCY_TYPES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
               </select>
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Date</label>
-              <input type="date" value={date} onChange={e => setDate(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring" autoFocus />
+              <label htmlFor={formFieldId2 + '-date-16'} className="text-cream-400/60 text-xs mb-1 block">Date</label>
+              <input id={formFieldId2 + '-date-16'} type="date" value={date} onChange={e => setDate(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring" />
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Next due (optional)</label>
-              <input type="date" value={nextDue} onChange={e => setNextDue(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring" />
+              <label htmlFor={formFieldId2 + '-next-due-optional-17'} className="text-cream-400/60 text-xs mb-1 block">Next due (optional)</label>
+              <input id={formFieldId2 + '-next-due-optional-17'} type="date" value={nextDue} onChange={e => setNextDue(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring" />
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Notes</label>
-              <input value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional" className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
+              <label htmlFor={formFieldId2 + '-notes-18'} className="text-cream-400/60 text-xs mb-1 block">Notes</label>
+              <input id={formFieldId2 + '-notes-18'} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional" className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
             </div>
           </div>
           <div className="flex gap-2 justify-end">

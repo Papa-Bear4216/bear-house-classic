@@ -121,7 +121,6 @@ const HouseholdMemory: React.FC = () => {
                         value={editText}
                         onChange={ev => setEditText(ev.target.value)}
                         rows={2}
-                        autoFocus
                         className="flex-1 bg-bark-800 border border-honey-500 rounded-lg px-2 py-1.5 text-sm text-white focus:outline-none resize-y focus-ring"
                       />
                       <button onClick={saveEdit} className="p-1.5 text-sage-400 hover:text-sage-500 focus-ring" title="Save">

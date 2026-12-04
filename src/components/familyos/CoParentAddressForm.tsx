@@ -65,7 +65,7 @@ export function CoParentAddressForm({ isCoparent, onSaved }: { isCoparent: boole
   };
 
   useEffect(() => {
-    load();
+    void load();
   }, [isCoparent]);
 
   const save = async () => {

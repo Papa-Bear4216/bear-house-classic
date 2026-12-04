@@ -14,6 +14,7 @@ export const config = { runtime: 'edge' };
  *   classroom.student-submissions.me.readonly
  */
 
+import { randomUnit } from '../src/lib/random';
 import { dbGet, dbSet, resolveHouseholdId, resolveCallerMember, dbGetHouseholdMembersByHouseholdId } from './_db.js';
 import { getMemberClassroomAccessToken, fetchGrades } from './_classroom.js';
 import { checkRateLimit } from './_rateLimit.js';
@@ -31,7 +32,7 @@ async function setKey(key: string, householdId: string, value: any) {
   await dbSet(key, householdId, value);
 }
 
-function uid() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36); }
+function uid() { return randomUnit().toString(36).slice(2, 10) + Date.now().toString(36); }
 
 async function gFetch(url: string, token: string) {
   const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });

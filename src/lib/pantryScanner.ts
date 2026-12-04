@@ -51,9 +51,9 @@ export function parseVisionPantryItems(rawText: string): ScannedPantryItem[] {
 
   // Extract JSON payload: try fenced markdown first, then balanced array brackets
   let jsonStr = clean;
-  const fenceMatch = clean.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
-  if (fenceMatch) {
-    jsonStr = fenceMatch[1].trim();
+  const fences = clean.split('```');
+  if (fences.length >= 3) {
+    jsonStr = fences[1].replace(/^json/i, '').trim();
   } else {
     const start = clean.indexOf('[');
     const end = clean.lastIndexOf(']');
@@ -88,7 +88,7 @@ export function parseVisionPantryItems(rawText: string): ScannedPantryItem[] {
 
       const rawQty = (item as { quantity?: unknown }).quantity;
       const qtyNum = typeof rawQty === 'number' ? rawQty : parseFloat(String(rawQty ?? ''));
-      const quantity = isNaN(qtyNum) || qtyNum <= 0 ? 1 : Math.min(9999, Math.round(qtyNum * 10) / 10);
+      const quantity = Number.isNaN(Number(qtyNum)) || qtyNum <= 0 ? 1 : Math.min(9999, Math.round(qtyNum * 10) / 10);
 
       const rawUnit = (item as { unit?: unknown }).unit;
       const unit = typeof rawUnit === 'string' ? rawUnit.trim().slice(0, 20) : '';

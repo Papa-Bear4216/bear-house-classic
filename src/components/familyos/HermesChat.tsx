@@ -198,8 +198,8 @@ const HermesChat: React.FC = () => {
   const voice = getVoiceProvider(voiceUnlocked, getAccessToken, apiUrl);
 
   useEffect(() => {
-    loadHermesWeather(); // fire-and-forget, cachedHermesWeather() reads whatever lands
-    (async () => {
+    void loadHermesWeather(); // fire-and-forget, cachedHermesWeather() reads whatever lands
+    void (async () => {
       // One-time migration: if this device has an old localStorage memory
       // blob and the household hasn't got any server-side memory yet,
       // import it, then remove the local copy so it doesn't re-import.
@@ -330,7 +330,7 @@ const HermesChat: React.FC = () => {
     if (!voice.supported) return;
     setListening(true);
     voice.startListening(
-      (transcript) => { setInput(transcript); send(transcript); },
+      (transcript) => { setInput(transcript); void send(transcript); },
       () => setListening(false)
     );
   };
@@ -381,7 +381,7 @@ const HermesChat: React.FC = () => {
   };
 
   const handleKey = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); }
   };
 
   return (

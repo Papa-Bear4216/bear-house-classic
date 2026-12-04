@@ -1,5 +1,6 @@
 // Synthesizer engine using standard browser Web Audio API. Zero external audio file dependencies.
 
+import { randomUnit } from './random';
 class MonsterAudioEngine {
   private ctx: AudioContext | null = null;
   private musicInterval: number | null = null;
@@ -192,7 +193,7 @@ class MonsterAudioEngine {
           const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
           const data = buffer.getChannelData(0);
           for (let i = 0; i < bufferSize; i++) {
-            data[i] = Math.random() * 2 - 1;
+            data[i] = randomUnit() * 2 - 1;
           }
           const noise = ctx.createBufferSource();
           noise.buffer = buffer;
@@ -287,8 +288,8 @@ class MonsterAudioEngine {
       const now = this.ctx.currentTime;
 
       // Melody note
-      if (Math.random() > 0.2) {
-        const note = scale[Math.floor(Math.random() * scale.length)];
+      if (randomUnit() > 0.2) {
+        const note = scale[Math.floor(randomUnit() * scale.length)];
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
         osc.type = 'square';

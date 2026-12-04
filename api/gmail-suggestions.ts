@@ -6,6 +6,7 @@
  */
 export const config = { runtime: 'edge' };
 
+import { extractJson } from '../src/lib/structuredText';
 import { tryCheapModel } from './_cheapModel.js';
 import { tryBridge } from './_subscriptionBridge.js';
 import { anthropicTarget } from './_anthropicEndpoint.js';
@@ -161,8 +162,8 @@ export default async function handler(req: Request): Promise<Response> {
     const unique = Array.from(new Map(allEmails.map((e: any) => [e.id, e])).values());
     const raw = await callAI(PARSE_PROMPT(unique, person || 'General'), anthropicKey, geminiKey, householdId);
     const clean = raw.replace(/```json?\s*/gi, '').replace(/```/g, '').trim();
-    const arrMatch = clean.match(/\[[\s\S]*\]/);
-    const suggestions = arrMatch ? JSON.parse(arrMatch[0]) : [];
+    const arrMatch = extractJson(clean, '[');
+    const suggestions = arrMatch ? JSON.parse(arrMatch) : [];
 
     return j({ suggestions, emailsScanned: unique.length });
   } catch (e: any) {

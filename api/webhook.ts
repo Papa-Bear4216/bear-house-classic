@@ -1,5 +1,6 @@
 export const config = { runtime: 'edge' };
 
+import { randomUnit } from '../src/lib/random';
 import { dbGet, dbSet, dbPrepend, resolveHouseholdIdByWebhookToken } from './_db.js';
 import { notifyIFTTT, notifyPush } from './_notify.js';
 import { checkRateLimit } from './_rateLimit.js';
@@ -10,7 +11,7 @@ import { handleCorsPreflight } from './_cors.js';
 import { webhookToken } from './_webhookToken.js';
 const BASE_URL = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://www.hotmessexpress.lol';
 
-function uid() { return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`; }
+function uid() { return `${Date.now()}-${randomUnit().toString(36).slice(2, 9)}`; }
 
 type ItemType = 'task' | 'bill' | 'shopping' | 'appointment' | 'reminder' | 'nfc';
 

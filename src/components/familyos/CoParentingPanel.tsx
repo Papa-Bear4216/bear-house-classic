@@ -1,4 +1,5 @@
 // src/components/familyos/CoParentingPanel.tsx
+import { useId } from 'react';
 import { useState, useEffect, useCallback } from 'react';
 import { Eye, EyeOff, Users, AlertTriangle, Check, Loader } from 'lucide-react';
 import { useAppContext } from '@/contexts/AppContext';
@@ -24,6 +25,7 @@ interface HouseholdMember {
 }
 
 export function CoParentingPanel() {
+  const formFieldId = useId();
   const { currentUser, currentRole, householdId } = useAppContext();
   const [status, setStatus] = useState<CoparentStatus | null>(null);
   const [members, setMembers] = useState<HouseholdMember[]>([]);
@@ -261,8 +263,8 @@ export function CoParentingPanel() {
           data follows them there) the next time they sign in. */}
       {!isCoparent && (
         <div className="space-y-1">
-          <label className="text-xs text-slate-400">Who is moving to the new home?</label>
-          <select
+          <label htmlFor={formFieldId + '-who-is-moving-to-1'} className="text-xs text-slate-400">Who is moving to the new home?</label>
+          <select id={formFieldId + '-who-is-moving-to-1'}
             value={transitioningMemberId}
             onChange={(e) => setTransitioningMemberId(e.target.value)}
             className="w-full text-xs bg-slate-800 border border-slate-700 rounded px-2 py-1.5 text-white"
@@ -349,7 +351,6 @@ export function CoParentingPanel() {
                 onChange={(e) => setPhrase(e.target.value)}
                 placeholder="Make my family whole again"
                 className="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                autoFocus
               />
               <div className="flex gap-2">
                 <button

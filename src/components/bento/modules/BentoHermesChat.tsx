@@ -274,7 +274,7 @@ export const BentoHermesChatExpanded: React.FC = () => {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          handleSend();
+          void handleSend();
         }}
         className="flex items-center gap-2 pt-2 border-t border-white/10"
       >

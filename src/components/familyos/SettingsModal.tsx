@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   X, Key, Bell, Clock, Users, Trash2, Plus, Download, Eye, EyeOff,
@@ -47,9 +48,10 @@ const NFC_TAG_DEFAULTS: Record<string, string> = {
 function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
   const copy = () => {
-    navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    navigator.clipboard.writeText(text).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    }).catch(() => setCopied(false));
   };
   return (
     <button onClick={copy} className="ml-2 p-1 rounded text-slate-400 hover:text-white transition flex-shrink-0">
@@ -270,6 +272,7 @@ function InviteMemberForm({ onInvited }: { onInvited: () => void }) {
 type Tab = 'general' | 'integrations' | 'switchboard' | 'family';
 
 const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialIntegration }) => {
+  const formFieldId = useId();
   const { currentUser, currentRole, householdMembers, householdId } = useAppContext();
   const isAdmin = currentRole === 'superadmin' || currentRole === 'admin';
 
@@ -363,7 +366,7 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
 
   const addZone = () => {
     if (!newZone.name) return;
-    const days = newZone.days.split(',').map((d) => parseInt(d.trim())).filter((d) => !isNaN(d));
+    const days = newZone.days.split(',').map((d) => parseInt(d.trim())).filter((d) => !Number.isNaN(Number(d)));
     setZones([...zones, { id: uid(), ...newZone, days }]);
     setNewZone({ name: '', startHour: 18, endHour: 21, days: '1,2,3,4,5' });
   };
@@ -426,8 +429,9 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
   ];
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm p-4 overflow-y-auto" onClick={onClose}>
-      <div className="bg-slate-800 border border-slate-700 rounded-2xl max-w-2xl w-full mx-auto my-8 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm p-4 overflow-y-auto">
+      <button type="button" tabIndex={-1} aria-label="Close dialog" className="absolute inset-0" onClick={onClose} />
+      <div className="relative bg-slate-800 border border-slate-700 rounded-2xl max-w-2xl w-full mx-auto my-8 shadow-2xl" role="dialog" aria-label="Settings">
 
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-slate-700 sticky top-0 bg-slate-800 rounded-t-2xl z-10">
@@ -488,14 +492,14 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
               {isAdmin && <GoogleHomeCard />}
 
               {/* AI toggle — big and obvious */}
-              <label className={`flex items-center justify-between rounded-xl border px-5 py-4 cursor-pointer transition ${settings.aiEnabled ? 'border-indigo-500/50 bg-indigo-950/30' : 'border-slate-700 bg-slate-900'}`}>
+              <label htmlFor={formFieldId + '-div-div-classname-text-1'} className={`flex items-center justify-between rounded-xl border px-5 py-4 cursor-pointer transition ${settings.aiEnabled ? 'border-indigo-500/50 bg-indigo-950/30' : 'border-slate-700 bg-slate-900'}`}>
                 <div>
                   <div className="text-white font-medium">AI Features</div>
                   <div className="text-xs text-slate-400 mt-0.5">{settings.aiEnabled ? 'On — Claude is active' : 'Off — no AI calls'}</div>
                 </div>
                 <div className={`w-12 h-6 rounded-full relative transition-colors ${settings.aiEnabled ? 'bg-indigo-600' : 'bg-slate-700'}`}>
                   <div className={`absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all ${settings.aiEnabled ? 'left-7' : 'left-1'}`} />
-                  <input type="checkbox" checked={settings.aiEnabled} onChange={(e) => setSettings({ ...settings, aiEnabled: e.target.checked })} className="sr-only" />
+                  <input id={formFieldId + '-div-div-classname-text-1'} type="checkbox" checked={settings.aiEnabled} onChange={(e) => setSettings({ ...settings, aiEnabled: e.target.checked })} className="sr-only" />
                 </div>
               </label>
 
@@ -508,7 +512,7 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
                     <span className="ml-auto text-xs text-cream-400/50">pick 3</span>
                   </div>
                   <div className="p-4 space-y-2">
-                    <label className="flex items-center justify-between px-3 py-2 rounded-lg bg-bark-800 opacity-60 cursor-not-allowed">
+                    <label htmlFor={formFieldId + '-span-classname-text-sm-2'} className="flex items-center justify-between px-3 py-2 rounded-lg bg-bark-800 opacity-60 cursor-not-allowed">
                       <span className="text-sm text-white">Dashboard</span>
                       <span className="text-xs text-cream-400/50">always on</span>
                     </label>
@@ -521,7 +525,7 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
                           className={`flex items-center justify-between px-3 py-2 rounded-lg transition ${disabled ? 'bg-bark-800 opacity-40 cursor-not-allowed' : 'bg-bark-800 cursor-pointer hover:bg-bark-700'}`}
                         >
                           <span className="text-sm text-white">{m.label}</span>
-                          <input
+                          <input id={formFieldId + '-span-classname-text-sm-2'}
                             type="checkbox"
                             checked={selected}
                             disabled={disabled}
@@ -538,14 +542,14 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
               {/* Two simple numbers */}
               <div className="grid grid-cols-2 gap-3">
                 <div className="bg-slate-900 border border-slate-700 rounded-xl px-4 py-3">
-                  <label className="text-xs text-slate-400 block mb-2">Overdue after (days)</label>
-                  <input type="number" value={settings.overdueThreshold}
+                  <label htmlFor={formFieldId + '-overdue-after-days-3'} className="text-xs text-slate-400 block mb-2">Overdue after (days)</label>
+                  <input id={formFieldId + '-overdue-after-days-3'} type="number" value={settings.overdueThreshold}
                     onChange={(e) => setSettings({ ...settings, overdueThreshold: parseInt(e.target.value) || 3 })}
                     className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white text-lg font-bold text-center" />
                 </div>
                 <div className="bg-slate-900 border border-slate-700 rounded-xl px-4 py-3">
-                  <label className="text-xs text-slate-400 block mb-2">Reminder before event (min)</label>
-                  <input type="number" value={settings.preActivityReminder}
+                  <label htmlFor={formFieldId + '-reminder-before-event-min-4'} className="text-xs text-slate-400 block mb-2">Reminder before event (min)</label>
+                  <input id={formFieldId + '-reminder-before-event-min-4'} type="number" value={settings.preActivityReminder}
                     onChange={(e) => setSettings({ ...settings, preActivityReminder: parseInt(e.target.value) || 30 })}
                     className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white text-lg font-bold text-center" />
                 </div>
@@ -620,14 +624,14 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
                 <p className="text-xs text-slate-400 mb-3">These are saved locally and sent to the weather endpoint as query params.</p>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-xs text-slate-400 block mb-1">Latitude</label>
-                    <input value={homeLat} onChange={(e) => setHomeLat(e.target.value)}
+                    <label htmlFor={formFieldId + '-latitude-5'} className="text-xs text-slate-400 block mb-1">Latitude</label>
+                    <input id={formFieldId + '-latitude-5'} value={homeLat} onChange={(e) => setHomeLat(e.target.value)}
                       placeholder="30.45"
                       className="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-white text-sm font-mono" />
                   </div>
                   <div>
-                    <label className="text-xs text-slate-400 block mb-1">Longitude</label>
-                    <input value={homeLon} onChange={(e) => setHomeLon(e.target.value)}
+                    <label htmlFor={formFieldId + '-longitude-6'} className="text-xs text-slate-400 block mb-1">Longitude</label>
+                    <input id={formFieldId + '-longitude-6'} value={homeLon} onChange={(e) => setHomeLon(e.target.value)}
                       placeholder="-91.15"
                       className="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-white text-sm font-mono" />
                   </div>

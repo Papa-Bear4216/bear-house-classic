@@ -1,3 +1,4 @@
+import { randomUnit } from '../../../lib/random';
 import React, { useState, useRef, useEffect } from 'react';
 import { X, Sparkles, Trophy } from 'lucide-react';
 import {
@@ -81,7 +82,7 @@ export const GachaWheelModal: React.FC<GachaWheelModalProps> = ({
     setWonPrize(null);
 
     // Pick winning slice
-    const winningIndex = Math.floor(Math.random() * SLICES.length);
+    const winningIndex = Math.floor(randomUnit() * SLICES.length);
     const sliceAngle = 360 / SLICES.length;
     const startRot = rotation;
     const finalRot = computeFinalRotation(startRot, winningIndex, SLICES.length);

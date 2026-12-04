@@ -21,7 +21,7 @@ const ActivityFeed: React.FC = () => {
   const [loading, setLoading] = useState(entries.length === 0);
 
   useEffect(() => {
-    loadHouseholdActivity().then(setEntries).finally(() => setLoading(false));
+    void loadHouseholdActivity().then(setEntries).catch(() => undefined).finally(() => setLoading(false));
   }, []);
 
   if (loading) {

@@ -484,7 +484,6 @@ const MealPlanner: React.FC = () => {
                   <ChefHat className="w-3.5 h-3.5 text-slate-400" />
                   {editingCook === day ? (
                     <select
-                      autoFocus
                       value={dayPlan.cook}
                       onChange={e => setCook(day, e.target.value)}
                       onBlur={() => setEditingCook(null)}
@@ -542,7 +541,6 @@ const MealPlanner: React.FC = () => {
                           {isEdit ? (
                             <div className="flex items-center gap-1.5">
                               <input
-                                autoFocus
                                 value={editValue}
                                 onChange={e => setEditValue(e.target.value)}
                                 onKeyDown={e => { if (e.key === 'Enter') commitEdit(); if (e.key === 'Escape') setEditing(null); }}

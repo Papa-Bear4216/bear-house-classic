@@ -103,7 +103,7 @@ function readLocalQueue(): QueuedWrite[] {
 }
 
 function getQueueDb(): Promise<IDBDatabase | null> {
-  if (queueDb) return queueDb;
+  if (queueDb !== null) return queueDb;
   queueDb = new Promise((resolve) => {
     if (typeof indexedDB === 'undefined') { resolve(null); return; }
     try {
@@ -365,7 +365,7 @@ export function pushToCloud(key: string, value: unknown): Promise<boolean> {
 function pushToCloudInHousehold(key: string, value: unknown, householdId: string | null): Promise<boolean> {
   const scope = `${householdId ?? 'unassigned'}:${key}`;
   const inFlight = pending.get(scope);
-  if (inFlight) {
+  if (inFlight !== undefined) {
     queuedValue.set(scope, value);
     return inFlight;
   }

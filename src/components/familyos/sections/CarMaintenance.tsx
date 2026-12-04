@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import React, { useState, useEffect } from 'react';
 import { Plus, Trash2, Car, ChevronDown, ChevronUp } from 'lucide-react';
 import { loadJSON, saveJSON, uid, canDelete } from '@/lib/familyos';
@@ -34,6 +35,7 @@ interface CarRecord {
 const MAINTENANCE_TYPES = ['Oil Change', 'Tire Rotation', 'Registration', 'Brakes', 'Battery', 'Air Filter', 'Inspection', 'Other'];
 
 const CarMaintenance: React.FC = () => {
+  const formFieldId = useId();
   const { currentUser, currentRole } = useAppContext();
   const [cars, setCars] = useState<CarRecord[]>(() => loadJSON(STORAGE_KEY, []));
   const [expandedCar, setExpandedCar] = useState<string | null>(null);
@@ -122,20 +124,20 @@ const CarMaintenance: React.FC = () => {
         <div className="bg-bark-700/60 border border-cream-400/10 rounded-xl p-4 space-y-3">
           <div className="grid grid-cols-2 gap-2">
             <div className="col-span-2">
-              <label className="text-cream-400/60 text-xs uppercase tracking-wide mb-1 block">Nickname (e.g. "The Truck")</label>
-              <input value={carName} onChange={e => setCarName(e.target.value)} placeholder="Car nickname" className="w-full bg-bark-800 border border-cream-400/10 rounded-lg px-3 py-2 text-white text-sm placeholder-cream-400/50 focus:border-honey-500 outline-none focus-ring" autoFocus />
+              <label htmlFor={formFieldId + '-nickname-e-g-the-1'} className="text-cream-400/60 text-xs uppercase tracking-wide mb-1 block">Nickname (e.g. "The Truck")</label>
+              <input id={formFieldId + '-nickname-e-g-the-1'} value={carName} onChange={e => setCarName(e.target.value)} placeholder="Car nickname" className="w-full bg-bark-800 border border-cream-400/10 rounded-lg px-3 py-2 text-white text-sm placeholder-cream-400/50 focus:border-honey-500 outline-none focus-ring" />
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs uppercase tracking-wide mb-1 block">Year</label>
-              <input value={carYear} onChange={e => setCarYear(e.target.value)} placeholder="2022" className="w-full bg-bark-800 border border-cream-400/10 rounded-lg px-3 py-2 text-white text-sm placeholder-cream-400/50 focus:border-honey-500 outline-none focus-ring" />
+              <label htmlFor={formFieldId + '-year-2'} className="text-cream-400/60 text-xs uppercase tracking-wide mb-1 block">Year</label>
+              <input id={formFieldId + '-year-2'} value={carYear} onChange={e => setCarYear(e.target.value)} placeholder="2022" className="w-full bg-bark-800 border border-cream-400/10 rounded-lg px-3 py-2 text-white text-sm placeholder-cream-400/50 focus:border-honey-500 outline-none focus-ring" />
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs uppercase tracking-wide mb-1 block">Make</label>
-              <input value={carMake} onChange={e => setCarMake(e.target.value)} placeholder="Toyota" className="w-full bg-bark-800 border border-cream-400/10 rounded-lg px-3 py-2 text-white text-sm placeholder-cream-400/50 focus:border-honey-500 outline-none focus-ring" />
+              <label htmlFor={formFieldId + '-make-3'} className="text-cream-400/60 text-xs uppercase tracking-wide mb-1 block">Make</label>
+              <input id={formFieldId + '-make-3'} value={carMake} onChange={e => setCarMake(e.target.value)} placeholder="Toyota" className="w-full bg-bark-800 border border-cream-400/10 rounded-lg px-3 py-2 text-white text-sm placeholder-cream-400/50 focus:border-honey-500 outline-none focus-ring" />
             </div>
             <div className="col-span-2">
-              <label className="text-cream-400/60 text-xs uppercase tracking-wide mb-1 block">Model</label>
-              <input value={carModel} onChange={e => setCarModel(e.target.value)} placeholder="Tacoma" className="w-full bg-bark-800 border border-cream-400/10 rounded-lg px-3 py-2 text-white text-sm placeholder-cream-400/50 focus:border-honey-500 outline-none focus-ring" />
+              <label htmlFor={formFieldId + '-model-4'} className="text-cream-400/60 text-xs uppercase tracking-wide mb-1 block">Model</label>
+              <input id={formFieldId + '-model-4'} value={carModel} onChange={e => setCarModel(e.target.value)} placeholder="Tacoma" className="w-full bg-bark-800 border border-cream-400/10 rounded-lg px-3 py-2 text-white text-sm placeholder-cream-400/50 focus:border-honey-500 outline-none focus-ring" />
             </div>
           </div>
           <div className="flex gap-2 justify-end">
@@ -156,9 +158,9 @@ const CarMaintenance: React.FC = () => {
           return (
             <div key={car.id} className="bg-bark-700/40 border border-cream-400/10 rounded-xl overflow-hidden">
               <div
-                className="px-4 py-3 flex items-center gap-3 cursor-pointer hover:bg-bark-700/60 transition focus-ring"
-                onClick={() => setExpandedCar(isExpanded ? null : car.id)}
+                className="relative px-4 py-3 flex items-center gap-3 cursor-pointer hover:bg-bark-700/60 transition focus-ring"
               >
+                <button type="button" aria-label={car.name} aria-expanded={isExpanded} className="absolute inset-0 rounded-[inherit] focus-ring" onClick={() => setExpandedCar(isExpanded ? null : car.id)} />
                 <div className="w-9 h-9 rounded-lg bg-honey-700/40 border border-honey-500/30 flex items-center justify-center flex-shrink-0">
                   <Car className="w-5 h-5 text-honey-400" />
                 </div>
@@ -169,7 +171,7 @@ const CarMaintenance: React.FC = () => {
                 </div>
                 <div className="flex items-center gap-2">
                   {isAdm && (
-                    <button onClick={(e) => { e.stopPropagation(); deleteCar(car.id); }} className="text-cream-400/60 hover:text-rose-400 transition focus-ring">
+                    <button onClick={(e) => { e.stopPropagation(); deleteCar(car.id); }} className="relative z-10 text-cream-400/60 hover:text-rose-400 transition focus-ring">
                       <Trash2 className="w-4 h-4" />
                     </button>
                   )}
@@ -193,26 +195,26 @@ const CarMaintenance: React.FC = () => {
                     <div className="bg-bark-800/60 border border-cream-400/10 rounded-lg p-3 space-y-2">
                       <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <label className="text-cream-400/60 text-xs mb-1 block">Service type</label>
-                          <select value={entryType} onChange={e => setEntryType(e.target.value)} className="w-full bg-bark-700 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring">
+                          <label htmlFor={formFieldId + '-service-type-' + car.id} className="text-cream-400/60 text-xs mb-1 block">Service type</label>
+                          <select id={formFieldId + '-service-type-' + car.id} value={entryType} onChange={e => setEntryType(e.target.value)} className="w-full bg-bark-700 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring">
                             {MAINTENANCE_TYPES.map(t => <option key={t}>{t}</option>)}
                           </select>
                         </div>
                         <div>
-                          <label className="text-cream-400/60 text-xs mb-1 block">Date</label>
-                          <input type="date" value={entryDate} onChange={e => setEntryDate(e.target.value)} className="w-full bg-bark-700 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring" />
+                          <label htmlFor={formFieldId + '-date-' + car.id} className="text-cream-400/60 text-xs mb-1 block">Date</label>
+                          <input id={formFieldId + '-date-' + car.id} type="date" value={entryDate} onChange={e => setEntryDate(e.target.value)} className="w-full bg-bark-700 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring" />
                         </div>
                         <div>
-                          <label className="text-cream-400/60 text-xs mb-1 block">Mileage</label>
-                          <input value={entryMileage} onChange={e => setEntryMileage(e.target.value)} placeholder="e.g. 45000" className="w-full bg-bark-700 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
+                          <label htmlFor={formFieldId + '-mileage-' + car.id} className="text-cream-400/60 text-xs mb-1 block">Mileage</label>
+                          <input id={formFieldId + '-mileage-' + car.id} value={entryMileage} onChange={e => setEntryMileage(e.target.value)} placeholder="e.g. 45000" className="w-full bg-bark-700 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
                         </div>
                         <div>
-                          <label className="text-cream-400/60 text-xs mb-1 block">Notes</label>
-                          <input value={entryNotes} onChange={e => setEntryNotes(e.target.value)} placeholder="Optional" className="w-full bg-bark-700 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
+                          <label htmlFor={formFieldId + '-notes-' + car.id} className="text-cream-400/60 text-xs mb-1 block">Notes</label>
+                          <input id={formFieldId + '-notes-' + car.id} value={entryNotes} onChange={e => setEntryNotes(e.target.value)} placeholder="Optional" className="w-full bg-bark-700 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
                         </div>
                         <div className="col-span-2">
-                          <label className="text-cream-400/60 text-xs mb-1 block">Next due (optional)</label>
-                          <input type="date" value={entryNextDue} onChange={e => setEntryNextDue(e.target.value)} className="w-full bg-bark-700 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring" />
+                          <label htmlFor={formFieldId + '-next-due-' + car.id} className="text-cream-400/60 text-xs mb-1 block">Next due (optional)</label>
+                          <input id={formFieldId + '-next-due-' + car.id} type="date" value={entryNextDue} onChange={e => setEntryNextDue(e.target.value)} className="w-full bg-bark-700 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring" />
                         </div>
                       </div>
                       <div className="flex gap-2 justify-end">

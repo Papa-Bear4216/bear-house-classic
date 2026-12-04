@@ -1,3 +1,4 @@
+import { randomUnit } from '../../../lib/random';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Play, RotateCcw, Sparkles, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Zap } from 'lucide-react';
 import { calculateDeltaTime, attachSwipeDetector, Direction } from '@/lib/arcadeEngine';
@@ -284,7 +285,7 @@ export const PantryChomperGame: React.FC<Props> = ({
           }
           return next;
         });
-        if (soundEnabled && Math.random() < 0.3) {
+        if (soundEnabled && randomUnit() < 0.3) {
           audioSynth.playCheckmark();
         }
       } else if (cell === 2) {
@@ -334,10 +335,10 @@ export const PantryChomperGame: React.FC<Props> = ({
         if (canMove(m.x, m.y, d)) possibleDirs.push(d);
       });
 
-      if (possibleDirs.length > 0 && Math.random() < 0.08) {
-        m.dir = possibleDirs[Math.floor(Math.random() * possibleDirs.length)];
+      if (possibleDirs.length > 0 && randomUnit() < 0.08) {
+        m.dir = possibleDirs[Math.floor(randomUnit() * possibleDirs.length)];
       } else if (!canMove(m.x, m.y, m.dir) && possibleDirs.length > 0) {
-        m.dir = possibleDirs[Math.floor(Math.random() * possibleDirs.length)];
+        m.dir = possibleDirs[Math.floor(randomUnit() * possibleDirs.length)];
       }
 
       if (canMove(m.x, m.y, m.dir)) {

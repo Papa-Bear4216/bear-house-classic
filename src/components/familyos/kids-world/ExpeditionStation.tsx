@@ -1,3 +1,4 @@
+import { randomUnit } from '../../../lib/random';
 import React, { useState, useEffect } from 'react';
 import { Compass, Sparkles, MapPin, Gift, Clock, CheckCircle2, ChevronRight, X } from 'lucide-react';
 import {
@@ -87,11 +88,11 @@ export const ExpeditionStation: React.FC<ExpeditionStationProps> = ({
     // Pick random souvenir and story
     const souvenir =
       currentActiveZone.possibleSouvenirs[
-        Math.floor(Math.random() * currentActiveZone.possibleSouvenirs.length)
+        Math.floor(randomUnit() * currentActiveZone.possibleSouvenirs.length)
       ];
     const story =
-      currentActiveZone.stories[Math.floor(Math.random() * currentActiveZone.stories.length)];
-    const lootCoins = 35 + Math.floor(Math.random() * 25);
+      currentActiveZone.stories[Math.floor(randomUnit() * currentActiveZone.stories.length)];
+    const lootCoins = 35 + Math.floor(randomUnit() * 25);
 
     const logEntry: PastExpeditionLog = {
       id: `exp-${Date.now()}`,
@@ -284,7 +285,7 @@ export const ExpeditionStation: React.FC<ExpeditionStationProps> = ({
                       const isSelected = selectedZone.id === zone.id;
 
                       return (
-                        <div
+                        <div role="button" tabIndex={0} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); event.currentTarget.click(); } }}
                           key={zone.id}
                           onClick={() => setSelectedZone(zone)}
                           className={`p-3.5 rounded-2xl border flex flex-col justify-between cursor-pointer transition ${
@@ -358,7 +359,7 @@ export const ExpeditionStation: React.FC<ExpeditionStationProps> = ({
                   </div>
                 ) : (
                   tasks.slice(0, 8).map((task) => (
-                    <div
+                    <div role="button" tabIndex={0} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); event.currentTarget.click(); } }}
                       key={task.id}
                       onClick={() => handleCompleteChore(task.id)}
                       className="p-3 bg-stone-950/70 hover:bg-amber-950/30 border border-stone-800 hover:border-amber-500/50 rounded-xl flex items-center justify-between cursor-pointer transition group"

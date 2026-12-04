@@ -153,7 +153,7 @@ async function* streamClaude(
       }
     }
   } finally {
-    try { reader.cancel(); } catch { /* already closed */ }
+    try { await reader.cancel(); } catch { /* already closed */ }
   }
 }
 
@@ -290,7 +290,7 @@ async function* streamGemini(
       }
     }
   } finally {
-    try { reader.cancel(); } catch { /* already closed */ }
+    try { await reader.cancel(); } catch { /* already closed */ }
   }
 }
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useId } from 'react';
 import {
   ShieldCheck,
   AlertTriangle,
@@ -42,6 +42,7 @@ export const BiffToneCheckModal: React.FC<BiffToneCheckModalProps> = ({
   initialText = '',
   onApplyText,
 }) => {
+  const draftId = useId();
   const [draft, setDraft] = useState(initialText);
   const [analysis, setAnalysis] = useState<ToneAnalysis>(() => analyzeCoParentTone(initialText));
   const [deescalation, setDeescalation] = useState<DeescalationResult | null>(null);
@@ -165,10 +166,11 @@ export const BiffToneCheckModal: React.FC<BiffToneCheckModalProps> = ({
 
         <div className="space-y-4 py-2">
           <div>
-            <label className="text-xs font-semibold text-slate-300 mb-1.5 block">
+            <label htmlFor={draftId} className="text-xs font-semibold text-slate-300 mb-1.5 block">
               Your Message Draft
             </label>
             <Textarea
+              id={draftId}
               placeholder="Paste or write your message here (e.g. swap request, schedule note, school question)..."
               value={draft}
               onChange={handleDraftChange}

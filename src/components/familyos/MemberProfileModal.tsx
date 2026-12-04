@@ -79,10 +79,11 @@ const MemberProfileModal: React.FC<Props> = ({ memberId, onClose }) => {
   ];
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm p-4 overflow-y-auto" onClick={onClose}>
+    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm p-4 overflow-y-auto">
+      <button type="button" tabIndex={-1} aria-label="Close dialog" className="absolute inset-0" onClick={onClose} />
       <div
-        className="bg-slate-800 border border-slate-700 rounded-2xl max-w-2xl w-full mx-auto my-8 shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
+        className="relative bg-slate-800 border border-slate-700 rounded-2xl max-w-2xl w-full mx-auto my-8 shadow-2xl"
+        role="dialog" aria-label="Member profile"
       >
         <div className="flex items-center justify-between p-6 border-b border-slate-700">
           <div>

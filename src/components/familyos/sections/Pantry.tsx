@@ -119,7 +119,6 @@ const Pantry: React.FC = () => {
               value={name} 
               onChange={(e) => setName(e.target.value)} 
               placeholder="Item name (e.g. Sriracha, Rolled Oats)" 
-              autoFocus
               className="col-span-1 sm:col-span-2 bg-slate-800/80 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-500 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition" 
             />
             <input 

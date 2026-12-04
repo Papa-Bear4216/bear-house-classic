@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import React, { useState, useEffect } from 'react';
 import { Plus, Trash2, RotateCcw, AlertTriangle, Home, ScanLine, Wrench } from 'lucide-react';
 import { loadJSON, saveJSON, uid, canDelete, householdPersons } from '@/lib/familyos';
@@ -34,6 +35,7 @@ const CAT_STYLES: Record<Category, { icon: string; badge: string; text: string }
 };
 
 const HomeMaintenance: React.FC = () => {
+  const formFieldId = useId();
   const { currentUser, currentRole, householdMembers } = useAppContext();
   const persons = householdPersons(householdMembers).filter((p) => p !== 'Family' && p !== 'General');
   const [items, setItems] = useState<HomeItem[]>(() => loadJSON(STORAGE_KEY, []));
@@ -180,18 +182,18 @@ const HomeMaintenance: React.FC = () => {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="col-span-1 sm:col-span-2">
-              <label className="text-slate-400 text-xs uppercase tracking-wider font-semibold mb-1 block">Item / Task</label>
-              <input 
+              <label htmlFor={formFieldId + '-item-task-1'} className="text-slate-400 text-xs uppercase tracking-wider font-semibold mb-1 block">Item / Task</label>
+              <input id={formFieldId + '-item-task-1'}
                 value={item} 
                 onChange={e => setItem(e.target.value)} 
                 placeholder="e.g. Replace HVAC air filters, flush water heater" 
                 className="w-full bg-slate-800/80 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-white text-sm placeholder-slate-500 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 outline-none transition" 
-                autoFocus 
+
               />
             </div>
             <div>
-              <label className="text-slate-400 text-xs uppercase tracking-wider font-semibold mb-1 block">Category</label>
-              <select 
+              <label htmlFor={formFieldId + '-category-2'} className="text-slate-400 text-xs uppercase tracking-wider font-semibold mb-1 block">Category</label>
+              <select id={formFieldId + '-category-2'}
                 value={category} 
                 onChange={e => setCategory(e.target.value as Category)} 
                 className="w-full bg-slate-800/80 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-white text-sm outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition"
@@ -200,8 +202,8 @@ const HomeMaintenance: React.FC = () => {
               </select>
             </div>
             <div>
-              <label className="text-slate-400 text-xs uppercase tracking-wider font-semibold mb-1 block">Last Done</label>
-              <input 
+              <label htmlFor={formFieldId + '-last-done-3'} className="text-slate-400 text-xs uppercase tracking-wider font-semibold mb-1 block">Last Done</label>
+              <input id={formFieldId + '-last-done-3'}
                 type="date" 
                 value={lastDone} 
                 onChange={e => setLastDone(e.target.value)} 
@@ -209,8 +211,8 @@ const HomeMaintenance: React.FC = () => {
               />
             </div>
             <div>
-              <label className="text-slate-400 text-xs uppercase tracking-wider font-semibold mb-1 block">Next Due</label>
-              <input 
+              <label htmlFor={formFieldId + '-next-due-4'} className="text-slate-400 text-xs uppercase tracking-wider font-semibold mb-1 block">Next Due</label>
+              <input id={formFieldId + '-next-due-4'}
                 type="date" 
                 value={nextDue} 
                 onChange={e => setNextDue(e.target.value)} 
@@ -218,8 +220,8 @@ const HomeMaintenance: React.FC = () => {
               />
             </div>
             <div>
-              <label className="text-slate-400 text-xs uppercase tracking-wider font-semibold mb-1 block">Notes</label>
-              <input 
+              <label htmlFor={formFieldId + '-notes-5'} className="text-slate-400 text-xs uppercase tracking-wider font-semibold mb-1 block">Notes</label>
+              <input id={formFieldId + '-notes-5'}
                 value={notes} 
                 onChange={e => setNotes(e.target.value)} 
                 placeholder="Model numbers, filter sizes, etc." 

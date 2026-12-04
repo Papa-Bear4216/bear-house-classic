@@ -42,7 +42,7 @@ const CameraViewer: React.FC = () => {
     }
   };
 
-  useEffect(() => { if (selected) loadSnapshot(selected); }, [selected]);
+  useEffect(() => { if (selected) void loadSnapshot(selected); }, [selected]);
 
   if (error && !cameras) {
     return (

@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   ArrowLeftRight,
@@ -40,6 +41,7 @@ import { useFeatureFlag } from '@/lib/featureFlags';
 import BiffToneCheckModal from './BiffToneCheckModal';
 
 export const CustodyCalendar: React.FC = () => {
+  const formFieldId = useId();
   const neutralEnabled = useFeatureFlag('hermes_neutral');
   const [showToneCheck, setShowToneCheck] = useState(false);
   const { currentUser, currentRole, householdMembers } = useAppContext();
@@ -713,8 +715,8 @@ export const CustodyCalendar: React.FC = () => {
 
             <form onSubmit={handleCreateSwap} className="space-y-3">
               <div>
-                <label className="text-xs text-slate-400 font-medium block mb-1">Child</label>
-                <select
+                <label htmlFor={formFieldId + '-child-1'} className="text-xs text-slate-400 font-medium block mb-1">Child</label>
+                <select id={formFieldId + '-child-1'}
                   value={swapChild}
                   onChange={(e) => setSwapChild(e.target.value)}
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:border-amber-500 outline-none"
@@ -729,8 +731,8 @@ export const CustodyCalendar: React.FC = () => {
               </div>
 
               <div>
-                <label className="text-xs text-slate-400 font-medium block mb-1">Child Stays At</label>
-                <div className="grid grid-cols-2 gap-2">
+                <span className="text-xs text-slate-400 font-medium block mb-1">Child Stays At</span>
+                <div role="group" aria-label="Child Stays At" className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setSwapTargetHouse('primary')}
@@ -757,8 +759,8 @@ export const CustodyCalendar: React.FC = () => {
               </div>
 
               <div>
-                <label className="text-xs text-slate-400 font-medium block mb-1">Date to Swap (YYYY-MM-DD)</label>
-                <input
+                <label htmlFor={formFieldId + '-date-to-swap-yyyy-2'} className="text-xs text-slate-400 font-medium block mb-1">Date to Swap (YYYY-MM-DD)</label>
+                <input id={formFieldId + '-date-to-swap-yyyy-2'}
                   type="date"
                   value={swapDate}
                   onChange={(e) => setSwapDate(e.target.value)}
@@ -768,8 +770,8 @@ export const CustodyCalendar: React.FC = () => {
               </div>
 
               <div>
-                <label className="text-xs text-slate-400 font-medium block mb-1">Makeup Date (Optional Return Day)</label>
-                <input
+                <label htmlFor={formFieldId + '-makeup-date-optional-return-3'} className="text-xs text-slate-400 font-medium block mb-1">Makeup Date (Optional Return Day)</label>
+                <input id={formFieldId + '-makeup-date-optional-return-3'}
                   type="date"
                   value={swapMakeupDate}
                   onChange={(e) => setSwapMakeupDate(e.target.value)}
@@ -823,7 +825,7 @@ export const CustodyCalendar: React.FC = () => {
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs text-slate-400 font-medium">Reason / Note</label>
+                  <label htmlFor={formFieldId + '-swap-reason'} className="text-xs text-slate-400 font-medium">Reason / Note</label>
                   {neutralEnabled && swapReason.trim().length > 0 && (
                     <button
                       type="button"
@@ -835,6 +837,7 @@ export const CustodyCalendar: React.FC = () => {
                   )}
                 </div>
                 <input
+                  id={formFieldId + '-swap-reason'}
                   value={swapReason}
                   onChange={(e) => setSwapReason(e.target.value)}
                   placeholder="e.g. Work travel, school play, family visit"
@@ -887,8 +890,8 @@ export const CustodyCalendar: React.FC = () => {
 
             <div className="space-y-3">
               <div>
-                <label className="text-xs text-slate-400 font-medium block mb-1">Schedule Pattern</label>
-                <select
+                <label htmlFor={formFieldId + '-schedule-pattern-4'} className="text-xs text-slate-400 font-medium block mb-1">Schedule Pattern</label>
+                <select id={formFieldId + '-schedule-pattern-4'}
                   value={draftSchedule.pattern}
                   onChange={(e) => {
                     const nextPattern = e.target.value as CustodyPattern;
@@ -930,8 +933,8 @@ export const CustodyCalendar: React.FC = () => {
 
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="text-[11px] text-slate-400 block mb-1">Morning &amp; School</label>
-                      <select
+                      <label htmlFor={formFieldId + '-morning-amp-school-5'} className="text-[11px] text-slate-400 block mb-1">Morning &amp; School</label>
+                      <select id={formFieldId + '-morning-amp-school-5'}
                         value={draftSchedule.customConfig?.morningSchoolParent || 'primary'}
                         onChange={(e) =>
                           setDraftSchedule({
@@ -950,8 +953,8 @@ export const CustodyCalendar: React.FC = () => {
                     </div>
 
                     <div>
-                      <label className="text-[11px] text-slate-400 block mb-1">After-School Care</label>
-                      <select
+                      <label htmlFor={formFieldId + '-after-school-care-6'} className="text-[11px] text-slate-400 block mb-1">After-School Care</label>
+                      <select id={formFieldId + '-after-school-care-6'}
                         value={draftSchedule.customConfig?.afterSchoolParent || 'secondary'}
                         onChange={(e) =>
                           setDraftSchedule({
@@ -972,8 +975,8 @@ export const CustodyCalendar: React.FC = () => {
 
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="text-[11px] text-slate-400 block mb-1">After-School Return Time</label>
-                      <input
+                      <label htmlFor={formFieldId + '-after-school-return-time-7'} className="text-[11px] text-slate-400 block mb-1">After-School Return Time</label>
+                      <input id={formFieldId + '-after-school-return-time-7'}
                         type="time"
                         value={draftSchedule.customConfig?.afterSchoolEndTime || '19:30'}
                         onChange={(e) =>
@@ -990,8 +993,8 @@ export const CustodyCalendar: React.FC = () => {
                     </div>
 
                     <div>
-                      <label className="text-[11px] text-slate-400 block mb-1">Bedtime &amp; Overnight</label>
-                      <select
+                      <label htmlFor={formFieldId + '-bedtime-amp-overnight-8'} className="text-[11px] text-slate-400 block mb-1">Bedtime &amp; Overnight</label>
+                      <select id={formFieldId + '-bedtime-amp-overnight-8'}
                         value={draftSchedule.customConfig?.bedtimeOvernightParent || 'primary'}
                         onChange={(e) =>
                           setDraftSchedule({
@@ -1012,8 +1015,8 @@ export const CustodyCalendar: React.FC = () => {
 
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="text-[11px] text-slate-400 block mb-1">Weekend Rotation</label>
-                      <select
+                      <label htmlFor={formFieldId + '-weekend-rotation-9'} className="text-[11px] text-slate-400 block mb-1">Weekend Rotation</label>
+                      <select id={formFieldId + '-weekend-rotation-9'}
                         value={draftSchedule.customConfig?.weekendPattern || 'alternating'}
                         onChange={(e) =>
                           setDraftSchedule({
@@ -1033,8 +1036,8 @@ export const CustodyCalendar: React.FC = () => {
                     </div>
 
                     <div>
-                      <label className="text-[11px] text-slate-400 block mb-1">First Weekend Parent</label>
-                      <select
+                      <label htmlFor={formFieldId + '-first-weekend-parent-10'} className="text-[11px] text-slate-400 block mb-1">First Weekend Parent</label>
+                      <select id={formFieldId + '-first-weekend-parent-10'}
                         value={draftSchedule.customConfig?.firstWeekendParent || 'primary'}
                         onChange={(e) =>
                           setDraftSchedule({
@@ -1054,8 +1057,8 @@ export const CustodyCalendar: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="text-[11px] text-slate-400 block mb-1">Holiday Agreement ("Working Out")</label>
-                    <input
+                    <label htmlFor={formFieldId + '-holiday-agreement-working-out-11'} className="text-[11px] text-slate-400 block mb-1">Holiday Agreement ("Working Out")</label>
+                    <input id={formFieldId + '-holiday-agreement-working-out-11'}
                       value={draftSchedule.customConfig?.holidayNotes || 'Holidays working out mutually as they arise.'}
                       onChange={(e) =>
                         setDraftSchedule({
@@ -1075,8 +1078,8 @@ export const CustodyCalendar: React.FC = () => {
               )}
 
               <div>
-                <label className="text-xs text-slate-400 font-medium block mb-1">Cycle Anchor Date (YYYY-MM-DD)</label>
-                <input
+                <label htmlFor={formFieldId + '-cycle-anchor-date-yyyy-12'} className="text-xs text-slate-400 font-medium block mb-1">Cycle Anchor Date (YYYY-MM-DD)</label>
+                <input id={formFieldId + '-cycle-anchor-date-yyyy-12'}
                   type="date"
                   value={draftSchedule.startDate}
                   onChange={(e) => setDraftSchedule({ ...draftSchedule, startDate: e.target.value })}
@@ -1087,16 +1090,16 @@ export const CustodyCalendar: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-xs text-slate-400 font-medium block mb-1">Primary House Name</label>
-                  <input
+                  <label htmlFor={formFieldId + '-primary-house-name-13'} className="text-xs text-slate-400 font-medium block mb-1">Primary House Name</label>
+                  <input id={formFieldId + '-primary-house-name-13'}
                     value={draftSchedule.primaryHouseName}
                     onChange={(e) => setDraftSchedule({ ...draftSchedule, primaryHouseName: e.target.value })}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:border-amber-500 outline-none"
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-slate-400 font-medium block mb-1">Secondary House Name</label>
-                  <input
+                  <label htmlFor={formFieldId + '-secondary-house-name-14'} className="text-xs text-slate-400 font-medium block mb-1">Secondary House Name</label>
+                  <input id={formFieldId + '-secondary-house-name-14'}
                     value={draftSchedule.secondaryHouseName}
                     onChange={(e) => setDraftSchedule({ ...draftSchedule, secondaryHouseName: e.target.value })}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:border-amber-500 outline-none"
@@ -1106,16 +1109,16 @@ export const CustodyCalendar: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-xs text-slate-400 font-medium block mb-1">Primary Parent</label>
-                  <input
+                  <label htmlFor={formFieldId + '-primary-parent-15'} className="text-xs text-slate-400 font-medium block mb-1">Primary Parent</label>
+                  <input id={formFieldId + '-primary-parent-15'}
                     value={draftSchedule.primaryParentName}
                     onChange={(e) => setDraftSchedule({ ...draftSchedule, primaryParentName: e.target.value })}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:border-amber-500 outline-none"
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-slate-400 font-medium block mb-1">Secondary Parent</label>
-                  <input
+                  <label htmlFor={formFieldId + '-secondary-parent-16'} className="text-xs text-slate-400 font-medium block mb-1">Secondary Parent</label>
+                  <input id={formFieldId + '-secondary-parent-16'}
                     value={draftSchedule.secondaryParentName}
                     onChange={(e) => setDraftSchedule({ ...draftSchedule, secondaryParentName: e.target.value })}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:border-amber-500 outline-none"
@@ -1124,8 +1127,8 @@ export const CustodyCalendar: React.FC = () => {
               </div>
 
               <div>
-                <label className="text-xs text-slate-400 font-medium block mb-1">Weekend Transition Time</label>
-                <input
+                <label htmlFor={formFieldId + '-weekend-transition-time-17'} className="text-xs text-slate-400 font-medium block mb-1">Weekend Transition Time</label>
+                <input id={formFieldId + '-weekend-transition-time-17'}
                   type="time"
                   value={draftSchedule.transitionTime}
                   onChange={(e) => setDraftSchedule({ ...draftSchedule, transitionTime: e.target.value })}
@@ -1166,8 +1169,8 @@ export const CustodyCalendar: React.FC = () => {
                   <div className="space-y-3 pt-1">
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className="text-[11px] text-slate-400 block mb-1">Absence Trigger Threshold</label>
-                        <select
+                        <label htmlFor={formFieldId + '-absence-trigger-threshold-18'} className="text-[11px] text-slate-400 block mb-1">Absence Trigger Threshold</label>
+                        <select id={formFieldId + '-absence-trigger-threshold-18'}
                           value={draftSchedule.firstChoicePolicy?.triggerHours ?? 4}
                           onChange={(e) =>
                             setDraftSchedule({
@@ -1190,8 +1193,8 @@ export const CustodyCalendar: React.FC = () => {
                       </div>
 
                       <div>
-                        <label className="text-[11px] text-slate-400 block mb-1">Response Window</label>
-                        <select
+                        <label htmlFor={formFieldId + '-response-window-19'} className="text-[11px] text-slate-400 block mb-1">Response Window</label>
+                        <select id={formFieldId + '-response-window-19'}
                           value={draftSchedule.firstChoicePolicy?.responseWindowHours ?? 4}
                           onChange={(e) =>
                             setDraftSchedule({
@@ -1215,8 +1218,8 @@ export const CustodyCalendar: React.FC = () => {
 
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className="text-[11px] text-slate-400 block mb-1">Transportation</label>
-                        <select
+                        <label htmlFor={formFieldId + '-transportation-20'} className="text-[11px] text-slate-400 block mb-1">Transportation</label>
+                        <select id={formFieldId + '-transportation-20'}
                           value={draftSchedule.firstChoicePolicy?.transportation ?? 'flexible'}
                           onChange={(e) =>
                             setDraftSchedule({
@@ -1278,8 +1281,8 @@ export const CustodyCalendar: React.FC = () => {
                     </div>
 
                     <div>
-                      <label className="text-[11px] text-slate-400 block mb-1">Custom Terms / Agreed Exceptions</label>
-                      <input
+                      <label htmlFor={formFieldId + '-custom-terms-agreed-exceptions-21'} className="text-[11px] text-slate-400 block mb-1">Custom Terms / Agreed Exceptions</label>
+                      <input id={formFieldId + '-custom-terms-agreed-exceptions-21'}
                         value={draftSchedule.firstChoicePolicy?.notes || ''}
                         onChange={(e) =>
                           setDraftSchedule({

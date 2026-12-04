@@ -117,11 +117,11 @@ export const BulletinBoardModal: React.FC<BulletinBoardModalProps> = ({ open, on
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200"
-      onClick={onClose}
     >
+      <button type="button" tabIndex={-1} aria-label="Close dialog" className="absolute inset-0" onClick={onClose} />
       <div
         className="relative w-full max-w-4xl max-h-[92vh] flex flex-col bg-[#111625] border-2 border-amber-500/30 rounded-3xl shadow-2xl shadow-black/80 overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
+        role="dialog" aria-label="Bulletin board"
       >
         {/* Board Frame Header */}
         <div className="p-4 sm:p-5 border-b border-white/10 bg-slate-900/90 flex items-center justify-between gap-4">

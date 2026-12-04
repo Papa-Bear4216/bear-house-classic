@@ -1,5 +1,6 @@
 export const config = { runtime: 'edge' };
 
+import { randomUnit } from '../src/lib/random';
 import { dbGet, dbSet, resolveHouseholdIdByWebhookToken } from './_db.js';
 import { checkRateLimit } from './_rateLimit.js';
 import { parseBody, CalendarSyncBodySchema } from './_schemas.js';
@@ -8,7 +9,7 @@ import { json as j, serverError } from './_responseHelpers.js';
 import { handleCorsPreflight } from './_cors.js';
 import { webhookToken } from './_webhookToken.js';
 function uid() {
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+  return `${Date.now()}-${randomUnit().toString(36).slice(2, 9)}`;
 }
 
 // Map Google Calendar event to bear-house appointment

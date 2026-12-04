@@ -1,3 +1,4 @@
+import { randomUnit } from '../../../lib/random';
 import React, { useState, useEffect, useRef } from 'react';
 import { Play, RotateCcw, Sparkles, ArrowLeft, ArrowRight, Zap, Crosshair } from 'lucide-react';
 import { calculateDeltaTime, wrapCoordinate, circlesOverlap } from '@/lib/arcadeEngine';
@@ -122,16 +123,16 @@ export const CosmicClutterGame: React.FC<Props> = ({
     const list: Debris[] = [];
     for (let i = 0; i < count; i++) {
       // Spawn around outer border
-      const edge = Math.floor(Math.random() * 4);
+      const edge = Math.floor(randomUnit() * 4);
       let x = 0;
       let y = 0;
-      if (edge === 0) { x = Math.random() * CANVAS_W; y = 10; }
-      else if (edge === 1) { x = CANVAS_W - 10; y = Math.random() * CANVAS_H; }
-      else if (edge === 2) { x = Math.random() * CANVAS_W; y = CANVAS_H - 10; }
-      else { x = 10; y = Math.random() * CANVAS_H; }
+      if (edge === 0) { x = randomUnit() * CANVAS_W; y = 10; }
+      else if (edge === 1) { x = CANVAS_W - 10; y = randomUnit() * CANVAS_H; }
+      else if (edge === 2) { x = randomUnit() * CANVAS_W; y = CANVAS_H - 10; }
+      else { x = 10; y = randomUnit() * CANVAS_H; }
 
-      const angle = Math.random() * Math.PI * 2;
-      const speed = 40 + Math.random() * 50;
+      const angle = randomUnit() * Math.PI * 2;
+      const speed = 40 + randomUnit() * 50;
 
       list.push({
         id: nextIdRef.current++,
@@ -174,8 +175,8 @@ export const CosmicClutterGame: React.FC<Props> = ({
       const pts = nextSize === 2 ? 40 : 80;
 
       for (let i = 0; i < 2; i++) {
-        const angle = Math.random() * Math.PI * 2;
-        const speed = 70 + Math.random() * 60;
+        const angle = randomUnit() * Math.PI * 2;
+        const speed = 70 + randomUnit() * 60;
         list.push({
           id: nextIdRef.current++,
           x: target.x,
@@ -360,7 +361,7 @@ export const CosmicClutterGame: React.FC<Props> = ({
       ctx.fillStyle = '#f97316';
       ctx.beginPath();
       ctx.moveTo(-12, -4);
-      ctx.lineTo(-20 - Math.random() * 6, 0);
+      ctx.lineTo(-20 - randomUnit() * 6, 0);
       ctx.lineTo(-12, 4);
       ctx.closePath();
       ctx.fill();

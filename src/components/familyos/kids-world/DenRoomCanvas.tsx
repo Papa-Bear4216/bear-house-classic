@@ -1,3 +1,5 @@
+import { useId } from 'react';
+import { randomUnit } from '../../../lib/random';
 import React, { useState, useRef } from 'react';
 import {
   Sparkles,
@@ -57,6 +59,7 @@ export const DenRoomCanvas: React.FC<DenRoomCanvasProps> = ({
   onOpenPetFeeding,
   spendablePoints,
 }) => {
+  const formFieldId = useId();
   const { householdMembers } = useAppContext();
   const roomRef = useRef<HTMLDivElement>(null);
 
@@ -157,8 +160,8 @@ export const DenRoomCanvas: React.FC<DenRoomCanvasProps> = ({
     const newItem: PlacedDecoration = {
       instanceId: `dec-${Date.now()}`,
       itemId,
-      x: 35 + Math.random() * 20,
-      y: 40 + Math.random() * 20,
+      x: 35 + randomUnit() * 20,
+      y: 40 + randomUnit() * 20,
       scale: 1,
       rotation: 0,
       zIndex: localDecorations.length + 1,
@@ -182,8 +185,8 @@ export const DenRoomCanvas: React.FC<DenRoomCanvasProps> = ({
       fromName: visitorName,
       sticker: selectedStickerEmoji,
       note: stickerNoteDraft.trim() || undefined,
-      x: 10 + Math.random() * 70,
-      y: 10 + Math.random() * 40,
+      x: 10 + randomUnit() * 70,
+      y: 10 + randomUnit() * 40,
       timestamp: Date.now(),
     };
     const nextStickers = [newSticker, ...(profile.visitorStickers || []).slice(0, 15)];
@@ -566,7 +569,7 @@ export const DenRoomCanvas: React.FC<DenRoomCanvasProps> = ({
               {ROOM_DECOR_CATALOG.map((item) => {
                 const isUnlocked = profile.unlockedRoomItemIds?.includes(item.id);
                 return (
-                  <div
+                  <div role="button" aria-disabled={!isUnlocked} tabIndex={isUnlocked ? 0 : -1} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); event.currentTarget.click(); } }}
                     key={item.id}
                     onClick={() => isUnlocked && handleAddDecoration(item.id)}
                     className={`p-3 border rounded-2xl flex flex-col items-center text-center transition ${
@@ -595,8 +598,8 @@ export const DenRoomCanvas: React.FC<DenRoomCanvasProps> = ({
             <h3 className="text-base font-black text-pink-400 mb-3">MYSPACE STATUS MARQUEE</h3>
             <div className="space-y-3">
               <div>
-                <label className="text-xs text-stone-400 block mb-1">Current Mood Emoji & Word</label>
-                <input
+                <label htmlFor={formFieldId + '-current-mood-emoji-word-1'} className="text-xs text-stone-400 block mb-1">Current Mood Emoji & Word</label>
+                <input id={formFieldId + '-current-mood-emoji-word-1'}
                   type="text"
                   value={moodDraft}
                   onChange={(e) => setMoodDraft(e.target.value)}
@@ -605,8 +608,8 @@ export const DenRoomCanvas: React.FC<DenRoomCanvasProps> = ({
                 />
               </div>
               <div>
-                <label className="text-xs text-stone-400 block mb-1">Marquee Scrolling Text</label>
-                <textarea
+                <label htmlFor={formFieldId + '-marquee-scrolling-text-2'} className="text-xs text-stone-400 block mb-1">Marquee Scrolling Text</label>
+                <textarea id={formFieldId + '-marquee-scrolling-text-2'}
                   value={statusDraft}
                   onChange={(e) => setStatusDraft(e.target.value)}
                   className="w-full bg-stone-800 border border-stone-700 rounded-xl px-3 py-2 text-sm text-white h-20"

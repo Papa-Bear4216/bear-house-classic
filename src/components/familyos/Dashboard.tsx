@@ -70,7 +70,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onNav, onQuickAdd }) => {
   }, [userId, userName]);
 
   const [, forceWeatherRefresh] = useState(0);
-  useEffect(() => { loadHermesWeather().then(() => forceWeatherRefresh(n => n + 1)); }, []);
+  useEffect(() => { loadHermesWeather().then(() => forceWeatherRefresh(n => n + 1)).catch(() => undefined); }, []);
   const morningBrief = buildMorningBrief();
 
   const promises = loadJSON<any[]>(KEYS.promises, []);

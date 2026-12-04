@@ -25,7 +25,7 @@ export function HouseholdHAPanel() {
     }
   };
 
-  useEffect(() => { refresh(); }, []);
+  useEffect(() => { void refresh(); }, []);
 
   const save = async () => {
     if (!url.trim() || !token.trim()) return;

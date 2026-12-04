@@ -89,7 +89,7 @@ const Promises: React.FC = () => {
     if (recurType === 'none') return null;
     if (recurType === 'custom') {
       if (customDays.length === 0) return null;
-      return { type: 'custom', customDays: [...customDays].sort() };
+      return { type: 'custom', customDays: [...customDays].sort((a, b) => a - b) };
     }
     return { type: recurType };
   };

@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Plus, Sparkles, Trash2, AlertTriangle, Heart, Activity } from 'lucide-react';
 import { KEYS, EMOTION_CATEGORIES, NEGATIVE_EMOTIONS, loadJSON, saveJSON, uid, callClaude, tryParseJSON, formatDate } from '@/lib/familyos';
@@ -31,6 +32,7 @@ const INTENSITY_MOODS: Record<number, { label: string; emoji: string; color: str
 };
 
 const Emotions: React.FC = () => {
+  const formFieldId = useId();
   const { householdMembers } = useAppContext();
   const people = householdMembers.map((m) => m.name);
   const [entries, setEntries] = useState<Entry[]>(() => loadJSON(KEYS.emotions, []));
@@ -169,8 +171,8 @@ const Emotions: React.FC = () => {
       <div className="bg-slate-900/70 backdrop-blur-md border border-white/10 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xl">
         {/* Person Selector */}
         <div>
-          <label className="text-slate-400 text-xs font-semibold uppercase tracking-wider mb-2 block">Checking In For</label>
-          <div className="flex gap-2 flex-wrap">
+          <span className="text-slate-400 text-xs font-semibold uppercase tracking-wider mb-2 block">Checking In For</span>
+          <div role="group" aria-label="Checking In For" className="flex gap-2 flex-wrap">
             {people.map((p) => {
               const isSelected = person === p;
               return (
@@ -194,8 +196,8 @@ const Emotions: React.FC = () => {
         </div>
 
         <div>
-          <label className="text-slate-400 text-xs font-semibold uppercase tracking-wider mb-1.5 block">What's the feeling?</label>
-          <input
+          <label htmlFor={formFieldId + '-what-s-the-feeling-1'} className="text-slate-400 text-xs font-semibold uppercase tracking-wider mb-1.5 block">What's the feeling?</label>
+          <input id={formFieldId + '-what-s-the-feeling-1'}
             value={feeling}
             onChange={(e) => setFeeling(e.target.value)}
             placeholder="e.g. Anxious about tomorrow's math test, frustrated by clutter..."
@@ -204,8 +206,8 @@ const Emotions: React.FC = () => {
         </div>
 
         <div>
-          <label className="text-slate-400 text-xs font-semibold uppercase tracking-wider mb-1.5 block">Context or triggers (optional)</label>
-          <textarea
+          <label htmlFor={formFieldId + '-context-or-triggers-optional-2'} className="text-slate-400 text-xs font-semibold uppercase tracking-wider mb-1.5 block">Context or triggers (optional)</label>
+          <textarea id={formFieldId + '-context-or-triggers-optional-2'}
             value={context}
             onChange={(e) => setContext(e.target.value)}
             placeholder="Did something specific happen? Low sleep, skipped lunch, overstimulation?"

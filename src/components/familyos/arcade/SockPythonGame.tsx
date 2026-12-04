@@ -1,3 +1,4 @@
+import { randomUnit } from '../../../lib/random';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Play, RotateCcw, Sparkles, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, ShieldCheck, ShieldAlert } from 'lucide-react';
 import { attachSwipeDetector, Direction } from '@/lib/arcadeEngine';
@@ -105,14 +106,14 @@ export const SockPythonGame: React.FC<Props> = ({
     let collision: boolean;
     do {
       newPos = {
-        x: Math.floor(Math.random() * GRID_SIZE),
-        y: Math.floor(Math.random() * GRID_SIZE),
+        x: Math.floor(randomUnit() * GRID_SIZE),
+        y: Math.floor(randomUnit() * GRID_SIZE),
       };
       collision = currentSnake.some((p) => p.x === newPos.x && p.y === newPos.y);
     } while (collision);
 
     foodRef.current = newPos;
-    isBonusFoodRef.current = Math.random() < 0.25; // 25% chance of bonus star food
+    isBonusFoodRef.current = randomUnit() < 0.25; // 25% chance of bonus star food
   };
 
   const draw = () => {
@@ -390,8 +391,10 @@ export const SockPythonGame: React.FC<Props> = ({
 
         <div className="space-y-3 pt-3 border-t border-slate-800">
           <div>
-            <label className="text-xs font-semibold text-slate-300 block mb-1">Wall Physics</label>
+            <span className="text-xs font-semibold text-slate-300 block mb-1">Wall Physics</span>
             <button
+              aria-label="Wall Physics"
+              aria-pressed={wraparound}
               onClick={() => setWraparound((w) => !w)}
               className={`w-full py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-between transition ${
                 wraparound
@@ -405,8 +408,8 @@ export const SockPythonGame: React.FC<Props> = ({
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-slate-300 block mb-1">Speed</label>
-            <div className="grid grid-cols-3 gap-1.5">
+            <span className="text-xs font-semibold text-slate-300 block mb-1">Speed</span>
+            <div role="group" aria-label="Speed" className="grid grid-cols-3 gap-1.5">
               {(['relaxed', 'normal', 'turbo'] as SpeedKey[]).map((sp) => (
                 <button
                   key={sp}

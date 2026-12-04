@@ -1,3 +1,4 @@
+import { randomUnit } from '../../lib/random';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   Trophy,
@@ -54,7 +55,7 @@ export const LeaderboardWidget: React.FC<{ compact?: boolean }> = ({ compact = f
   }, [householdMembers, balance]);
 
   const sendCheer = (targetName: string) => {
-    const randomEmoji = CHEER_EMOJIS[Math.floor(Math.random() * CHEER_EMOJIS.length)];
+    const randomEmoji = CHEER_EMOJIS[Math.floor(randomUnit() * CHEER_EMOJIS.length)];
     triggerConfetti(window.innerWidth / 2, window.innerHeight * 0.4, 25);
     toast({
       title: `${randomEmoji} Cheer sent to ${targetName}!`,

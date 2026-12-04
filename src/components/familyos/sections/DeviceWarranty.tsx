@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import React, { useState, useEffect } from 'react';
 import { Plus, Trash2, Smartphone, ChevronDown, ChevronUp, ShieldCheck } from 'lucide-react';
 import { loadJSON, saveJSON, uid, canDelete, formatDueBadge, householdPersons } from '@/lib/familyos';
@@ -51,6 +52,7 @@ function ExpiryBadge({ label, dateStr }: { label: string; dateStr: string }) {
 }
 
 const DeviceWarranty: React.FC = () => {
+  const formFieldId = useId();
   const { currentUser, currentRole, householdMembers } = useAppContext();
   const persons = householdPersons(householdMembers).filter((p) => p !== 'Family' && p !== 'General');
   const [devices, setDevices] = useState<DeviceRecord[]>(() => loadJSON(STORAGE_KEY, []));
@@ -128,41 +130,41 @@ const DeviceWarranty: React.FC = () => {
         <div className="bg-bark-700/60 border border-cream-400/10 rounded-xl p-4 space-y-3">
           <div className="grid grid-cols-2 gap-2">
             <div className="col-span-2">
-              <label className="text-cream-400/60 text-xs uppercase tracking-wide mb-1 block">Device name</label>
-              <input value={name} onChange={e => setName(e.target.value)} placeholder="Julia's Galaxy Tab" className="w-full bg-bark-800 border border-cream-400/10 rounded-lg px-3 py-2 text-white text-sm placeholder-cream-400/50 focus:border-honey-500 outline-none focus-ring" autoFocus />
+              <label htmlFor={formFieldId + '-device-name-1'} className="text-cream-400/60 text-xs uppercase tracking-wide mb-1 block">Device name</label>
+              <input id={formFieldId + '-device-name-1'} value={name} onChange={e => setName(e.target.value)} placeholder="Julia's Galaxy Tab" className="w-full bg-bark-800 border border-cream-400/10 rounded-lg px-3 py-2 text-white text-sm placeholder-cream-400/50 focus:border-honey-500 outline-none focus-ring" />
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs uppercase tracking-wide mb-1 block">Category</label>
-              <select value={category} onChange={e => setCategory(e.target.value as Category)} className="w-full bg-bark-800 border border-cream-400/10 rounded-lg px-3 py-2 text-white text-sm outline-none focus-ring">
+              <label htmlFor={formFieldId + '-category-2'} className="text-cream-400/60 text-xs uppercase tracking-wide mb-1 block">Category</label>
+              <select id={formFieldId + '-category-2'} value={category} onChange={e => setCategory(e.target.value as Category)} className="w-full bg-bark-800 border border-cream-400/10 rounded-lg px-3 py-2 text-white text-sm outline-none focus-ring">
                 {CATEGORIES.map(c => <option key={c}>{c}</option>)}
               </select>
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs uppercase tracking-wide mb-1 block">Owner</label>
-              <select value={owner} onChange={e => setOwner(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded-lg px-3 py-2 text-white text-sm outline-none focus-ring">
+              <label htmlFor={formFieldId + '-owner-3'} className="text-cream-400/60 text-xs uppercase tracking-wide mb-1 block">Owner</label>
+              <select id={formFieldId + '-owner-3'} value={owner} onChange={e => setOwner(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded-lg px-3 py-2 text-white text-sm outline-none focus-ring">
                 <option value="">Unassigned</option>
                 {persons.map(p => <option key={p} value={p}>{p}</option>)}
               </select>
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs uppercase tracking-wide mb-1 block">Purchase date</label>
-              <input type="date" value={purchaseDate} onChange={e => setPurchaseDate(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded-lg px-3 py-2 text-white text-sm outline-none focus-ring" />
+              <label htmlFor={formFieldId + '-purchase-date-4'} className="text-cream-400/60 text-xs uppercase tracking-wide mb-1 block">Purchase date</label>
+              <input id={formFieldId + '-purchase-date-4'} type="date" value={purchaseDate} onChange={e => setPurchaseDate(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded-lg px-3 py-2 text-white text-sm outline-none focus-ring" />
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs uppercase tracking-wide mb-1 block">Warranty expires</label>
-              <input type="date" value={warrantyExpires} onChange={e => setWarrantyExpires(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded-lg px-3 py-2 text-white text-sm outline-none focus-ring" />
+              <label htmlFor={formFieldId + '-warranty-expires-5'} className="text-cream-400/60 text-xs uppercase tracking-wide mb-1 block">Warranty expires</label>
+              <input id={formFieldId + '-warranty-expires-5'} type="date" value={warrantyExpires} onChange={e => setWarrantyExpires(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded-lg px-3 py-2 text-white text-sm outline-none focus-ring" />
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs uppercase tracking-wide mb-1 block">Care plan expires</label>
-              <input type="date" value={carePlanExpires} onChange={e => setCarePlanExpires(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded-lg px-3 py-2 text-white text-sm outline-none focus-ring" />
+              <label htmlFor={formFieldId + '-care-plan-expires-6'} className="text-cream-400/60 text-xs uppercase tracking-wide mb-1 block">Care plan expires</label>
+              <input id={formFieldId + '-care-plan-expires-6'} type="date" value={carePlanExpires} onChange={e => setCarePlanExpires(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded-lg px-3 py-2 text-white text-sm outline-none focus-ring" />
             </div>
             <div className="col-span-2">
-              <label className="text-cream-400/60 text-xs uppercase tracking-wide mb-1 block">Serial / IMEI</label>
-              <input value={serialOrImei} onChange={e => setSerialOrImei(e.target.value)} placeholder="Optional" className="w-full bg-bark-800 border border-cream-400/10 rounded-lg px-3 py-2 text-white text-sm placeholder-cream-400/50 outline-none focus-ring" />
+              <label htmlFor={formFieldId + '-serial-imei-7'} className="text-cream-400/60 text-xs uppercase tracking-wide mb-1 block">Serial / IMEI</label>
+              <input id={formFieldId + '-serial-imei-7'} value={serialOrImei} onChange={e => setSerialOrImei(e.target.value)} placeholder="Optional" className="w-full bg-bark-800 border border-cream-400/10 rounded-lg px-3 py-2 text-white text-sm placeholder-cream-400/50 outline-none focus-ring" />
             </div>
             <div className="col-span-2">
-              <label className="text-cream-400/60 text-xs uppercase tracking-wide mb-1 block">Notes</label>
-              <input value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional" className="w-full bg-bark-800 border border-cream-400/10 rounded-lg px-3 py-2 text-white text-sm placeholder-cream-400/50 outline-none focus-ring" />
+              <label htmlFor={formFieldId + '-notes-8'} className="text-cream-400/60 text-xs uppercase tracking-wide mb-1 block">Notes</label>
+              <input id={formFieldId + '-notes-8'} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional" className="w-full bg-bark-800 border border-cream-400/10 rounded-lg px-3 py-2 text-white text-sm placeholder-cream-400/50 outline-none focus-ring" />
             </div>
           </div>
           <div className="flex gap-2 justify-end">
@@ -182,9 +184,9 @@ const DeviceWarranty: React.FC = () => {
           return (
             <div key={device.id} className="bg-bark-700/40 border border-cream-400/10 rounded-xl overflow-hidden">
               <div
-                className="px-4 py-3 flex items-center gap-3 cursor-pointer hover:bg-bark-700/60 transition focus-ring"
-                onClick={() => setExpanded(isExpanded ? null : device.id)}
+                className="relative px-4 py-3 flex items-center gap-3 cursor-pointer hover:bg-bark-700/60 transition focus-ring"
               >
+                <button type="button" aria-label={device.name} aria-expanded={isExpanded} className="absolute inset-0 rounded-[inherit] focus-ring" onClick={() => setExpanded(isExpanded ? null : device.id)} />
                 <div className="w-9 h-9 rounded-lg bg-honey-700/40 border border-honey-500/30 flex items-center justify-center flex-shrink-0">
                   <Smartphone className="w-5 h-5 text-honey-400" />
                 </div>
@@ -198,7 +200,7 @@ const DeviceWarranty: React.FC = () => {
                 </div>
                 <div className="flex items-center gap-2">
                   {isAdm && (
-                    <button onClick={(e) => { e.stopPropagation(); deleteDevice(device.id); }} className="text-cream-400/60 hover:text-rose-400 transition focus-ring">
+                    <button onClick={(e) => { e.stopPropagation(); deleteDevice(device.id); }} className="relative z-10 text-cream-400/60 hover:text-rose-400 transition focus-ring">
                       <Trash2 className="w-4 h-4" />
                     </button>
                   )}

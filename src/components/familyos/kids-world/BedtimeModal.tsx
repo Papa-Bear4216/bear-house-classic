@@ -1,3 +1,4 @@
+import { randomUnit } from '../../../lib/random';
 import React, { useState, useEffect } from 'react';
 import {
   Moon,
@@ -154,7 +155,7 @@ export const BedtimeModal: React.FC<BedtimeModalProps> = ({
 
     // Canned fallback
     const fallbackTemplate =
-      CANNED_BEDTIME_STORIES[Math.floor(Math.random() * CANNED_BEDTIME_STORIES.length)];
+      CANNED_BEDTIME_STORIES[Math.floor(randomUnit() * CANNED_BEDTIME_STORIES.length)];
     setStory({
       title: fallbackTemplate.title,
       text: fallbackTemplate.story.replace(/{name}/g, currentCreature.name),

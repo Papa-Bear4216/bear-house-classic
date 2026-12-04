@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Plus, Trash2, DollarSign, TrendingUp, Users, User, Landmark, RotateCcw, RefreshCw, Building2, Sparkles, Receipt } from 'lucide-react';
 import { loadJSON, saveJSON, uid, canDelete, isAdmin, householdPersons } from '@/lib/familyos';
@@ -321,6 +322,7 @@ interface ExpensesTabProps extends TabProps {
 }
 
 const ExpensesTab: React.FC<ExpensesTabProps> = ({ viewMode, currentUser, finance }) => {
+  const formFieldId = useId();
   const { householdMembers } = useAppContext();
   const expensePayers = householdPersons(householdMembers);
   const { expenses, sharedExpenses, persistShared, addPrivateFromSync, updateExpenseCategories } = finance;
@@ -450,32 +452,32 @@ const ExpensesTab: React.FC<ExpensesTabProps> = ({ viewMode, currentUser, financ
         <div className="bg-bark-700/60 border border-cream-400/10 rounded-xl p-3 space-y-2">
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Amount ($)</label>
-              <input type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0.00"
-                className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/60 outline-none" autoFocus />
+              <label htmlFor={formFieldId + '-amount-1'} className="text-cream-400/60 text-xs mb-1 block">Amount ($)</label>
+              <input id={formFieldId + '-amount-1'} type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0.00"
+                className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/60 outline-none" />
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Category</label>
-              <select value={category} onChange={e => setCategory(e.target.value)}
+              <label htmlFor={formFieldId + '-category-2'} className="text-cream-400/60 text-xs mb-1 block">Category</label>
+              <select id={formFieldId + '-category-2'} value={category} onChange={e => setCategory(e.target.value)}
                 className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none">
                 {BUDGET_CATEGORIES.map(c => <option key={c}>{c}</option>)}
               </select>
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Paid by</label>
-              <select value={paidBy} onChange={e => setPaidBy(e.target.value)}
+              <label htmlFor={formFieldId + '-paid-by-3'} className="text-cream-400/60 text-xs mb-1 block">Paid by</label>
+              <select id={formFieldId + '-paid-by-3'} value={paidBy} onChange={e => setPaidBy(e.target.value)}
                 className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none">
                 {expensePayers.map(p => <option key={p}>{p}</option>)}
               </select>
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Date</label>
-              <input type="date" value={date} onChange={e => setDate(e.target.value)}
+              <label htmlFor={formFieldId + '-date-4'} className="text-cream-400/60 text-xs mb-1 block">Date</label>
+              <input id={formFieldId + '-date-4'} type="date" value={date} onChange={e => setDate(e.target.value)}
                 className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none" />
             </div>
             <div className="col-span-2">
-              <label className="text-cream-400/60 text-xs mb-1 block">Notes / Merchant</label>
-              <input value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional"
+              <label htmlFor={formFieldId + '-notes-merchant-5'} className="text-cream-400/60 text-xs mb-1 block">Notes / Merchant</label>
+              <input id={formFieldId + '-notes-merchant-5'} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional"
                 className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/60 outline-none" />
             </div>
           </div>
@@ -602,6 +604,7 @@ interface BudgetTabProps extends TabProps {
 }
 
 const BudgetTab: React.FC<BudgetTabProps> = ({ viewMode, currentUser, expenses }) => {
+  const formFieldId1 = useId();
   const [cats, setCats]       = useState<BudgetCategory[]>(() => loadJSON('familyos_budget', []));
   const [showForm, setShowForm] = useState(false);
   const [name, setName]       = useState(BUDGET_CATEGORIES[0]);
@@ -769,16 +772,16 @@ const BudgetTab: React.FC<BudgetTabProps> = ({ viewMode, currentUser, expenses }
         <div className="bg-bark-700/60 border border-cream-400/10 rounded-xl p-3 space-y-2">
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Category</label>
-              <select value={name} onChange={e => setName(e.target.value)}
+              <label htmlFor={formFieldId1 + '-category-6'} className="text-cream-400/60 text-xs mb-1 block">Category</label>
+              <select id={formFieldId1 + '-category-6'} value={name} onChange={e => setName(e.target.value)}
                 className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none">
                 {BUDGET_CATEGORIES.map(c => <option key={c}>{c}</option>)}
               </select>
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Budget ($)</label>
-              <input type="number" value={budgeted} onChange={e => setBudgeted(e.target.value)} placeholder="0.00"
-                className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/60 outline-none" autoFocus />
+              <label htmlFor={formFieldId1 + '-budget-7'} className="text-cream-400/60 text-xs mb-1 block">Budget ($)</label>
+              <input id={formFieldId1 + '-budget-7'} type="number" value={budgeted} onChange={e => setBudgeted(e.target.value)} placeholder="0.00"
+                className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/60 outline-none" />
             </div>
           </div>
           <div className="flex justify-end">

@@ -132,7 +132,7 @@ class PremiumVoiceProvider extends BrowserVoiceProvider {
   speak(text: string): void {
     this.stopSpeaking();
     const gen = ++this.speakGen;
-    (async () => {
+    void (async () => {
       try {
         const token = await this.getAuthToken();
         const res = await fetch(this.apiUrl('/api/tts'), {
@@ -150,7 +150,7 @@ class PremiumVoiceProvider extends BrowserVoiceProvider {
         if (gen !== this.speakGen) return;
 
         this.audio = new Audio(`data:audio/mp3;base64,${data.audioBase64}`);
-        this.audio.play();
+        await this.audio.play();
       } catch {
         if (gen !== this.speakGen) return;
         super.speak(text); // fall back to free browser voice

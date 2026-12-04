@@ -15,6 +15,7 @@
  */
 export const config = { runtime: 'edge' };
 
+import { randomUnit } from '../src/lib/random';
 import { resolveHouseholdId } from './_db.js';
 import { dbGet, dbSet, dbGetHouseholdVoiceToken, dbSetHouseholdVoiceToken } from './_db.js';
 import { handleCorsPreflight } from './_cors.js';
@@ -59,7 +60,7 @@ export default async function handler(req: Request): Promise<Response> {
     if (action === 'add') {
       const { trigger, deviceId, deviceAction, params } = (parsed.data as any);
       const newTrigger = {
-        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+        id: Date.now().toString(36) + randomUnit().toString(36).slice(2, 7),
         trigger,
         deviceId,
         action: deviceAction,

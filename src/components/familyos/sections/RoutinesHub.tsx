@@ -473,16 +473,16 @@ export const RoutinesHub: React.FC = () => {
               return (
                 <div
                   key={step.id}
-                  onClick={() => handleToggleStep(step.id)}
-                  className={`flex items-start justify-between gap-3.5 p-4 rounded-2xl border transition-all cursor-pointer ${
+                  className={`relative flex items-start justify-between gap-3.5 p-4 rounded-2xl border transition-all cursor-pointer ${
                     isDone
                       ? 'bg-emerald-500/10 border-emerald-500/30 text-slate-300'
                       : 'bg-white/[0.03] border-white/10 hover:border-amber-500/30 text-white'
                   }`}
                 >
+                  <button type="button" aria-label={step.title} aria-pressed={isDone} className="absolute inset-0 rounded-[inherit] focus-ring" onClick={() => handleToggleStep(step.id)} />
                   <div className="flex items-start gap-3.5 flex-1">
-                    <button
-                      type="button"
+                    <span
+                      aria-hidden="true"
                       className={`mt-0.5 w-6 h-6 rounded-lg flex items-center justify-center border transition-all ${
                         isDone
                           ? 'bg-emerald-500 border-emerald-400 text-slate-950 shadow-sm'
@@ -496,7 +496,7 @@ export const RoutinesHub: React.FC = () => {
                           {idx + 1}
                         </span>
                       )}
-                    </button>
+                    </span>
                     <div>
                       <div
                         className={`text-sm font-bold ${

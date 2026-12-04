@@ -8,6 +8,8 @@
  */
 export const config = { runtime: 'edge' };
 
+import { extractJson } from '../src/lib/structuredText';
+import { randomUnit } from '../src/lib/random';
 import { anthropicTarget } from './_anthropicEndpoint.js';
 import { dbGet, dbSet, resolveHouseholdIdByWebhookToken } from './_db.js';
 import { resolveAiKeys } from './_aiKeys.js';
@@ -17,7 +19,7 @@ import { json as j, serverError } from './_responseHelpers.js';
 
 import { handleCorsPreflight } from './_cors.js';
 import { webhookToken } from './_webhookToken.js';
-function uid() { return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`; }
+function uid() { return `${Date.now()}-${randomUnit().toString(36).slice(2, 9)}`; }
 
 async function getShoppingList(householdId: string) {
   const value = await dbGet('familyos_shopping', householdId);
@@ -70,8 +72,8 @@ Return [] if nothing relevant.`;
   });
   const data = await res.json();
   const raw = (data?.content?.[0]?.text || '[]').replace(/```json?\s*/gi, '').replace(/```/g, '').trim();
-  const match = raw.match(/\[[\s\S]*\]/);
-  return match ? JSON.parse(match[0]) : [];
+  const match = extractJson(raw, '[');
+  return match ? JSON.parse(match) : [];
 }
 
 export default async function handler(req: Request): Promise<Response> {

@@ -26,7 +26,7 @@ export function GmailIntegrationPanel() {
     }
   };
 
-  useEffect(() => { refresh(); }, []);
+  useEffect(() => { void refresh(); }, []);
 
   // After the OAuth redirect lands back on / with ?gmail_oauth=connected|error,
   // refresh status and clean the URL so a page reload doesn't re-trigger anything.
@@ -35,7 +35,7 @@ export function GmailIntegrationPanel() {
     const result = params.get('gmail_oauth');
     if (result) {
       if (result === 'error') setError(`Connection failed: ${params.get('detail') || 'unknown error'}`);
-      refresh();
+      void refresh();
       params.delete('gmail_oauth');
       params.delete('detail');
       const next = params.toString();

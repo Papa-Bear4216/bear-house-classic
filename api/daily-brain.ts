@@ -24,10 +24,11 @@
  *      member's own actionable item (same as if they'd typed it
  *      themselves), not a household-wide broadcast of their email content.
  */
+import { randomUnit } from '../src/lib/random';
 import { dbGet, dbSet, dbAddHouseholdMemory, dbGetHouseholdMembersByHouseholdId, dbGetHouseholdGmailStatus } from './_db.js';
 import { scanMemberGmail } from './gmail-server-scan.js';
 
-function uid() { return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`; }
+function uid() { return `${Date.now()}-${randomUnit().toString(36).slice(2, 9)}`; }
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
 type Day = typeof DAYS[number];
@@ -117,7 +118,7 @@ async function checkCarMaintenanceDue(householdId: string): Promise<string[]> {
     const entryWithDue = (car.entries || []).find((e: any) => e.nextDueDate);
     if (!entryWithDue?.nextDueDate) continue;
     const dueTs = new Date(entryWithDue.nextDueDate).getTime();
-    if (isNaN(dueTs) || dueTs > soon || dueTs < now) continue;
+    if (Number.isNaN(Number(dueTs)) || dueTs > soon || dueTs < now) continue;
 
     const taskText = `${entryWithDue.type} due for ${car.name}`;
     const alreadyExists = tasks.some((t: any) => !t.completed && t.text?.toLowerCase() === taskText.toLowerCase());

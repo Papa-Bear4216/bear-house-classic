@@ -1,3 +1,5 @@
+import { extractJson } from '../../lib/structuredText';
+import { randomUnit } from '../../lib/random';
 import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { X, ScanLine, StopCircle, Plus, CheckCircle2, Camera } from 'lucide-react';
 import { callClaudeVision, callGeminiVision, getGeminiDailyUsage, resetGeminiCount, ROOMS } from '@/lib/familyos';
@@ -58,7 +60,7 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
   const seenRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    startCamera();
+    void startCamera();
     return () => stopAll();
   }, []);
 
@@ -97,7 +99,7 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
   const retryCamera = () => {
     setCameraFailed(false);
     setStatus('Starting camera…');
-    startCamera();
+    void startCamera();
   };
 
   const stopAll = () => {
@@ -143,11 +145,12 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
     if (!result.ok) { setStatus(`Error: ${result.text}`); return; }
     try {
       // Strip markdown fences Gemini sometimes adds
-      const raw = result.text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+      const body = result.text.replace(/^```(?:json)?\s*/i, '').trimEnd();
+      const raw = body.endsWith('```') ? body.slice(0, -3).trim() : body.trim();
       // Extract the JSON array even if there's surrounding text
-      const arrMatch = raw.match(/\[[\s\S]*\]/);
+      const arrMatch = extractJson(raw, '[');
       if (!arrMatch) { setStatus(`Bad response — no JSON found. Raw: ${raw.slice(0, 60)}`); return; }
-      const parsed: Array<{ chore: string; detail: string; priority: string }> = JSON.parse(arrMatch[0]);
+      const parsed: Array<{ chore: string; detail: string; priority: string }> = JSON.parse(arrMatch);
       if (!Array.isArray(parsed) || parsed.length === 0) {
         setStatus(mode === 'live' ? 'Nothing new spotted — keep moving…' : 'Nothing spotted. Try another angle.');
         return;
@@ -158,7 +161,7 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
         if (seenRef.current.has(key)) continue;
         seenRef.current.add(key);
         newChores.push({
-          id: `${Date.now()}-${Math.random()}`,
+          id: `${Date.now()}-${randomUnit()}`,
           chore: item.chore,
           detail: item.detail,
           priority: (['high', 'medium', 'low'].includes(item.priority) ? item.priority : 'medium') as 'high' | 'medium' | 'low',

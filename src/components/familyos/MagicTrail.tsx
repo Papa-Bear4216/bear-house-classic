@@ -1,3 +1,4 @@
+import { randomUnit } from '../../lib/random';
 import React, { useEffect, useRef } from 'react';
 import { useAppContext } from '@/contexts/AppContext';
 
@@ -88,18 +89,18 @@ export const MagicTrail: React.FC = () => {
 
       for (let i = 0; i < 3; i++) {
         state.particles.push({
-          x: x + (Math.random() - 0.5) * 16,
-          y: y + (Math.random() - 0.5) * 16,
+          x: x + (randomUnit() - 0.5) * 16,
+          y: y + (randomUnit() - 0.5) * 16,
           vx: cfg.hearts
-            ? (Math.random() - 0.5) * 1.2
-            : (-vx * 0.15 + (Math.random() - 0.5) * 1.5),
+            ? (randomUnit() - 0.5) * 1.2
+            : (-vx * 0.15 + (randomUnit() - 0.5) * 1.5),
           vy: cfg.hearts
-            ? -(0.8 + Math.random() * 1.5)
-            : (-vy * 0.15 + (Math.random() - 0.5) * 1.2),
+            ? -(0.8 + randomUnit() * 1.5)
+            : (-vy * 0.15 + (randomUnit() - 0.5) * 1.2),
           alpha: 0.9,
-          size: 11 + Math.random() * 9,
-          color: cfg.colors[Math.floor(Math.random() * cfg.colors.length)],
-          char:  cfg.sparkles[Math.floor(Math.random() * cfg.sparkles.length)],
+          size: 11 + randomUnit() * 9,
+          color: cfg.colors[Math.floor(randomUnit() * cfg.colors.length)],
+          char:  cfg.sparkles[Math.floor(randomUnit() * cfg.sparkles.length)],
         });
       }
 

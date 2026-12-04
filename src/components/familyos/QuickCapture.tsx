@@ -207,7 +207,6 @@ const QuickCapture: React.FC = () => {
               <>
                 <div className="flex gap-2 items-start">
                   <input
-                    autoFocus
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && parseInput()}

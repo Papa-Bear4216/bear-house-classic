@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import React, { useState, useEffect } from 'react';
 import { Plus, Trash2, CheckCircle2, Circle, BookOpen, Star, Activity, DollarSign, Gamepad2, Sun, GraduationCap, DoorOpen } from 'lucide-react';
 import { loadJSON, saveJSON, uid, canDelete } from '@/lib/familyos';
@@ -180,6 +181,7 @@ const KidsHub: React.FC = () => {
 };
 
 export const HomeworkTab: React.FC<{ isAdm: boolean; kids: string[] }> = ({ isAdm, kids: KIDS }) => {
+  const formFieldId = useId();
   const [items, setItems] = useState<HWItem[]>(() => loadJSON('familyos_homework', []));
   const [showForm, setShowForm] = useState(false);
   const [showSchoolModal, setShowSchoolModal] = useState(false);
@@ -242,28 +244,28 @@ export const HomeworkTab: React.FC<{ isAdm: boolean; kids: string[] }> = ({ isAd
         <div className="bg-bark-700/60 border border-cream-400/10 rounded-xl p-3 space-y-2">
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Kid</label>
-              <select value={kid} onChange={e => setKid(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring">
+              <label htmlFor={formFieldId + '-kid-1'} className="text-cream-400/60 text-xs mb-1 block">Kid</label>
+              <select id={formFieldId + '-kid-1'} value={kid} onChange={e => setKid(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring">
                 {KIDS.map(k => <option key={k}>{k}</option>)}
               </select>
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Subject</label>
-              <select value={subject} onChange={e => setSubject(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring">
+              <label htmlFor={formFieldId + '-subject-2'} className="text-cream-400/60 text-xs mb-1 block">Subject</label>
+              <select id={formFieldId + '-subject-2'} value={subject} onChange={e => setSubject(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring">
                 {SUBJECTS.map(s => <option key={s}>{s}</option>)}
               </select>
             </div>
             <div className="col-span-2">
-              <label className="text-cream-400/60 text-xs mb-1 block">Task</label>
-              <input value={task} onChange={e => setTask(e.target.value)} placeholder="Describe the homework..." className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" autoFocus />
+              <label htmlFor={formFieldId + '-task-3'} className="text-cream-400/60 text-xs mb-1 block">Task</label>
+              <input id={formFieldId + '-task-3'} value={task} onChange={e => setTask(e.target.value)} placeholder="Describe the homework..." className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Due date</label>
-              <input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring" />
+              <label htmlFor={formFieldId + '-due-date-4'} className="text-cream-400/60 text-xs mb-1 block">Due date</label>
+              <input id={formFieldId + '-due-date-4'} type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring" />
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Status</label>
-              <select value={status} onChange={e => setStatus(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring">
+              <label htmlFor={formFieldId + '-status-5'} className="text-cream-400/60 text-xs mb-1 block">Status</label>
+              <select id={formFieldId + '-status-5'} value={status} onChange={e => setStatus(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring">
                 {HW_STATUSES.map(s => <option key={s}>{s}</option>)}
               </select>
             </div>
@@ -303,6 +305,7 @@ export const HomeworkTab: React.FC<{ isAdm: boolean; kids: string[] }> = ({ isAd
 };
 
 const GradesTab: React.FC<{ isAdm: boolean; kids: string[] }> = ({ isAdm, kids: KIDS }) => {
+  const formFieldId1 = useId();
   const [entries, setEntries] = useState<GradeEntry[]>(() => loadJSON('familyos_grades', []));
   const [showForm, setShowForm] = useState(false);
   const [kid, setKid] = useState(KIDS[0] || '');
@@ -328,7 +331,7 @@ const GradesTab: React.FC<{ isAdm: boolean; kids: string[] }> = ({ isAdm, kids: 
 
   const gradeColor = (g: string) => {
     const n = parseFloat(g);
-    if (!isNaN(n)) {
+    if (!Number.isNaN(Number(n))) {
       if (n >= 90) return 'text-sage-500';
       if (n >= 80) return 'text-berry-400';
       if (n >= 70) return 'text-honey-400';
@@ -356,28 +359,28 @@ const GradesTab: React.FC<{ isAdm: boolean; kids: string[] }> = ({ isAdm, kids: 
         <div className="bg-bark-700/60 border border-cream-400/10 rounded-xl p-3 space-y-2">
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Kid</label>
-              <select value={kid} onChange={e => setKid(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring">
+              <label htmlFor={formFieldId1 + '-kid-6'} className="text-cream-400/60 text-xs mb-1 block">Kid</label>
+              <select id={formFieldId1 + '-kid-6'} value={kid} onChange={e => setKid(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring">
                 {KIDS.map(k => <option key={k}>{k}</option>)}
               </select>
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Subject</label>
-              <select value={subject} onChange={e => setSubject(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring">
+              <label htmlFor={formFieldId1 + '-subject-7'} className="text-cream-400/60 text-xs mb-1 block">Subject</label>
+              <select id={formFieldId1 + '-subject-7'} value={subject} onChange={e => setSubject(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring">
                 {SUBJECTS.map(s => <option key={s}>{s}</option>)}
               </select>
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Grade</label>
-              <input value={grade} onChange={e => setGrade(e.target.value)} placeholder="e.g. 95, A+" className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" autoFocus />
+              <label htmlFor={formFieldId1 + '-grade-8'} className="text-cream-400/60 text-xs mb-1 block">Grade</label>
+              <input id={formFieldId1 + '-grade-8'} value={grade} onChange={e => setGrade(e.target.value)} placeholder="e.g. 95, A+" className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Date</label>
-              <input type="date" value={date} onChange={e => setDate(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring" />
+              <label htmlFor={formFieldId1 + '-date-9'} className="text-cream-400/60 text-xs mb-1 block">Date</label>
+              <input id={formFieldId1 + '-date-9'} type="date" value={date} onChange={e => setDate(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring" />
             </div>
             <div className="col-span-2">
-              <label className="text-cream-400/60 text-xs mb-1 block">Notes</label>
-              <input value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional" className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
+              <label htmlFor={formFieldId1 + '-notes-10'} className="text-cream-400/60 text-xs mb-1 block">Notes</label>
+              <input id={formFieldId1 + '-notes-10'} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional" className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
             </div>
           </div>
           <div className="flex gap-2 justify-end">
@@ -407,6 +410,7 @@ const GradesTab: React.FC<{ isAdm: boolean; kids: string[] }> = ({ isAdm, kids: 
 };
 
 const ActivitiesTab: React.FC<{ isAdm: boolean; kids: string[] }> = ({ isAdm, kids: KIDS }) => {
+  const formFieldId2 = useId();
   const [entries, setEntries] = useState<ActivityEntry[]>(() => loadJSON('familyos_activities_kids', []));
   const [showForm, setShowForm] = useState(false);
   const [kid, setKid] = useState(KIDS[0] || '');
@@ -442,28 +446,28 @@ const ActivitiesTab: React.FC<{ isAdm: boolean; kids: string[] }> = ({ isAdm, ki
         <div className="bg-bark-700/60 border border-cream-400/10 rounded-xl p-3 space-y-2">
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Kid</label>
-              <select value={kid} onChange={e => setKid(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring">
+              <label htmlFor={formFieldId2 + '-kid-11'} className="text-cream-400/60 text-xs mb-1 block">Kid</label>
+              <select id={formFieldId2 + '-kid-11'} value={kid} onChange={e => setKid(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring">
                 {KIDS.map(k => <option key={k}>{k}</option>)}
               </select>
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Activity name</label>
-              <input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Soccer" className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" autoFocus />
+              <label htmlFor={formFieldId2 + '-activity-name-12'} className="text-cream-400/60 text-xs mb-1 block">Activity name</label>
+              <input id={formFieldId2 + '-activity-name-12'} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Soccer" className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Day</label>
-              <select value={day} onChange={e => setDay(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring">
+              <label htmlFor={formFieldId2 + '-day-13'} className="text-cream-400/60 text-xs mb-1 block">Day</label>
+              <select id={formFieldId2 + '-day-13'} value={day} onChange={e => setDay(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring">
                 {DAYS_OF_WEEK.map(d => <option key={d}>{d}</option>)}
               </select>
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Time</label>
-              <input value={time} onChange={e => setTime(e.target.value)} placeholder="e.g. 4:00 PM" className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
+              <label htmlFor={formFieldId2 + '-time-14'} className="text-cream-400/60 text-xs mb-1 block">Time</label>
+              <input id={formFieldId2 + '-time-14'} value={time} onChange={e => setTime(e.target.value)} placeholder="e.g. 4:00 PM" className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
             </div>
             <div className="col-span-2">
-              <label className="text-cream-400/60 text-xs mb-1 block">Location</label>
-              <input value={location} onChange={e => setLocation(e.target.value)} placeholder="e.g. City Park Field 3" className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
+              <label htmlFor={formFieldId2 + '-location-15'} className="text-cream-400/60 text-xs mb-1 block">Location</label>
+              <input id={formFieldId2 + '-location-15'} value={location} onChange={e => setLocation(e.target.value)} placeholder="e.g. City Park Field 3" className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
             </div>
           </div>
           <div className="flex gap-2 justify-end">
@@ -498,6 +502,7 @@ const ActivitiesTab: React.FC<{ isAdm: boolean; kids: string[] }> = ({ isAdm, ki
 };
 
 const AllowanceTab: React.FC<{ isAdm: boolean; kids: string[] }> = ({ isAdm, kids: KIDS }) => {
+  const formFieldId3 = useId();
   const [entries, setEntries] = useState<AllowanceEntry[]>(() => loadJSON('familyos_allowance', []));
   const [showForm, setShowForm] = useState(false);
   const [kid, setKid] = useState(KIDS[0] || '');
@@ -542,29 +547,29 @@ const AllowanceTab: React.FC<{ isAdm: boolean; kids: string[] }> = ({ isAdm, kid
         <div className="bg-bark-700/60 border border-cream-400/10 rounded-xl p-3 space-y-2">
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Kid</label>
-              <select value={kid} onChange={e => setKid(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring">
+              <label htmlFor={formFieldId3 + '-kid-16'} className="text-cream-400/60 text-xs mb-1 block">Kid</label>
+              <select id={formFieldId3 + '-kid-16'} value={kid} onChange={e => setKid(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring">
                 {KIDS.map(k => <option key={k}>{k}</option>)}
               </select>
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Type</label>
-              <select value={type} onChange={e => setType(e.target.value as 'earned' | 'spent')} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring">
+              <label htmlFor={formFieldId3 + '-type-17'} className="text-cream-400/60 text-xs mb-1 block">Type</label>
+              <select id={formFieldId3 + '-type-17'} value={type} onChange={e => setType(e.target.value as 'earned' | 'spent')} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring">
                 <option value="earned">Earned</option>
                 <option value="spent">Spent</option>
               </select>
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Amount ($)</label>
-              <input type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0.00" className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" autoFocus />
+              <label htmlFor={formFieldId3 + '-amount-18'} className="text-cream-400/60 text-xs mb-1 block">Amount ($)</label>
+              <input id={formFieldId3 + '-amount-18'} type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0.00" className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
             </div>
             <div>
-              <label className="text-cream-400/60 text-xs mb-1 block">Date</label>
-              <input type="date" value={date} onChange={e => setDate(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring" />
+              <label htmlFor={formFieldId3 + '-date-19'} className="text-cream-400/60 text-xs mb-1 block">Date</label>
+              <input id={formFieldId3 + '-date-19'} type="date" value={date} onChange={e => setDate(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring" />
             </div>
             <div className="col-span-2">
-              <label className="text-cream-400/60 text-xs mb-1 block">Reason</label>
-              <input value={reason} onChange={e => setReason(e.target.value)} placeholder="e.g. Chores, Treat" className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
+              <label htmlFor={formFieldId3 + '-reason-20'} className="text-cream-400/60 text-xs mb-1 block">Reason</label>
+              <input id={formFieldId3 + '-reason-20'} value={reason} onChange={e => setReason(e.target.value)} placeholder="e.g. Chores, Treat" className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
             </div>
           </div>
           <div className="flex gap-2 justify-end">

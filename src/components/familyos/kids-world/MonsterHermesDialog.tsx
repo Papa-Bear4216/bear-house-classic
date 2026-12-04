@@ -1,3 +1,4 @@
+import { randomUnit } from '../../../lib/random';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Bot,
@@ -155,7 +156,7 @@ export const MonsterHermesDialog: React.FC<MonsterHermesDialogProps> = ({
         const transcript = event.results[0][0].transcript;
         if (transcript) {
           setInput(transcript);
-          handleSend(transcript, true);
+          void handleSend(transcript, true);
         }
         setIsListening(false);
       };
@@ -303,7 +304,7 @@ export const MonsterHermesDialog: React.FC<MonsterHermesDialogProps> = ({
       // Canned fallback
       setTimeout(() => {
         const randomJoke =
-          CANNED_MONSTER_JOKES[Math.floor(Math.random() * CANNED_MONSTER_JOKES.length)];
+          CANNED_MONSTER_JOKES[Math.floor(randomUnit() * CANNED_MONSTER_JOKES.length)];
         const responseId = `hermes-${Date.now()}`;
         const responseMsg: ChatMessage = {
           id: responseId,

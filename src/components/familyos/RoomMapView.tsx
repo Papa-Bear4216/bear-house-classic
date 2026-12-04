@@ -264,13 +264,13 @@ export const RoomMapView: React.FC<RoomMapViewProps> = ({
                   return (
                     <div
                       key={room.id}
-                      onClick={() => setSelectedRoomId(room.id)}
                       className={`group cursor-pointer rounded-xl p-3.5 border transition relative flex flex-col justify-between min-h-[110px] ${
                         isSelected
                           ? 'bg-slate-800/90 border-orange-500 shadow-lg ring-2 ring-orange-500/30'
                           : 'bg-slate-900/80 border-slate-700/80 hover:border-slate-500 hover:bg-slate-850'
                       }`}
                     >
+                      <button type="button" aria-label={room.name} aria-pressed={isSelected} className="absolute inset-0 rounded-[inherit] focus-ring" onClick={() => setSelectedRoomId(room.id)} />
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
@@ -331,7 +331,7 @@ export const RoomMapView: React.FC<RoomMapViewProps> = ({
                             }}
                             disabled={haBusyId === firstEntity}
                             title={`Trigger ${firstEntity}`}
-                            className="bg-sky-950/80 hover:bg-sky-800/80 border border-sky-500/40 text-sky-200 text-[10px] font-medium px-2 py-1 rounded flex items-center gap-1 transition"
+                            className="relative z-10 bg-sky-950/80 hover:bg-sky-800/80 border border-sky-500/40 text-sky-200 text-[10px] font-medium px-2 py-1 rounded flex items-center gap-1 transition"
                           >
                             {haBusyId === firstEntity ? (
                               <Loader2 className="w-2.5 h-2.5 animate-spin" />
@@ -356,7 +356,7 @@ export const RoomMapView: React.FC<RoomMapViewProps> = ({
                 const stat = roomStats[room.id] || { total: 0, overdue: 0, today: 0 };
                 const isSelected = selectedRoom?.id === room.id;
                 return (
-                  <div
+                  <div role="button" tabIndex={0} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); event.currentTarget.click(); } }}
                     key={room.id}
                     onClick={() => setSelectedRoomId(room.id)}
                     className={`cursor-pointer rounded-xl p-4 border transition ${

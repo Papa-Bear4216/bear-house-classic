@@ -234,7 +234,7 @@ const HouseholdBrain: React.FC = () => {
     if (recurType === 'none') return null;
     if (recurType === 'custom') {
       if (customDays.length === 0) return null;
-      return { type: 'custom', customDays: [...customDays].sort() };
+      return { type: 'custom', customDays: [...customDays].sort((a, b) => a - b) };
     }
     return { type: recurType };
   };
@@ -745,7 +745,6 @@ const HouseholdBrain: React.FC = () => {
                             onChange={e => setEditText(e.target.value)}
                             onBlur={saveEditTask}
                             onKeyDown={e => { if (e.key === 'Enter') saveEditTask(); if (e.key === 'Escape') setEditingId(null); }}
-                            autoFocus
                             onClick={e => e.stopPropagation()}
                             className="flex-1 bg-slate-900 border border-emerald-500 rounded px-1.5 py-0.5 text-white text-sm outline-none"
                           />

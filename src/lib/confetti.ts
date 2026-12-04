@@ -1,5 +1,6 @@
 // High-performance, zero-dependency canvas confetti for ADHD dopamine hits
 
+import { randomUnit } from './random';
 interface ConfettiParticle {
   x: number;
   y: number;
@@ -45,20 +46,20 @@ export function triggerConfetti(originX = window.innerWidth / 2, originY = windo
   const particles: ConfettiParticle[] = [];
 
   for (let i = 0; i < count; i++) {
-    const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
-    const speed = 4 + Math.random() * 9;
+    const angle = (Math.PI * 2 * i) / count + (randomUnit() - 0.5) * 0.5;
+    const speed = 4 + randomUnit() * 9;
     particles.push({
       x: originX,
       y: originY,
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed - 3,
-      size: 6 + Math.random() * 6,
-      color: PALETTE[Math.floor(Math.random() * PALETTE.length)],
-      rotation: Math.random() * Math.PI * 2,
-      rotationSpeed: (Math.random() - 0.5) * 0.2,
-      shape: Math.random() > 0.6 ? 'star' : Math.random() > 0.3 ? 'rect' : 'circle',
+      size: 6 + randomUnit() * 6,
+      color: PALETTE[Math.floor(randomUnit() * PALETTE.length)],
+      rotation: randomUnit() * Math.PI * 2,
+      rotationSpeed: (randomUnit() - 0.5) * 0.2,
+      shape: randomUnit() > 0.6 ? 'star' : randomUnit() > 0.3 ? 'rect' : 'circle',
       alpha: 1,
-      decay: 0.012 + Math.random() * 0.015,
+      decay: 0.012 + randomUnit() * 0.015,
     });
   }
 

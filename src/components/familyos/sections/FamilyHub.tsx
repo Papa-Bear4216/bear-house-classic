@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import React, { useState, useEffect } from 'react';
 import { Plus, Trash2, CheckCircle2, Circle, MessageSquare, HelpCircle, Camera, List, Tv, Gamepad2, Check, X, Sparkles, Heart, Trophy, CalendarDays } from 'lucide-react';
 import { loadJSON, saveJSON, uid, canDelete, User } from '@/lib/familyos';
@@ -314,6 +315,7 @@ const AskParentsTab: React.FC<{ isAdm: boolean }> = ({ isAdm }) => {
 interface Moment { id: string; caption: string; emoji: string; date: string; author: string; createdAt: number; deletedAt?: number; }
 
 const MomentsTab: React.FC<{ isAdm: boolean }> = ({ isAdm }) => {
+  const formFieldId = useId();
   const { currentUser } = useAppContext();
   const [moments, setMoments] = useState<Moment[]>(() => loadJSON('familyos_moments', []));
   useEffect(() => onSyncUpdate((key) => {
@@ -353,18 +355,18 @@ const MomentsTab: React.FC<{ isAdm: boolean }> = ({ isAdm }) => {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="col-span-1 sm:col-span-2">
-              <label className="text-slate-400 text-xs uppercase tracking-wider font-semibold mb-1 block">Caption</label>
-              <input 
+              <label htmlFor={formFieldId + '-caption-1'} className="text-slate-400 text-xs uppercase tracking-wider font-semibold mb-1 block">Caption</label>
+              <input id={formFieldId + '-caption-1'}
                 value={caption} 
                 onChange={e => setCaption(e.target.value)} 
                 placeholder="A funny quote, milestone, or special day..." 
                 className="w-full bg-slate-800/80 border border-slate-700/80 rounded-xl px-3.5 py-2 text-white text-sm placeholder-slate-500 focus:border-amber-500 outline-none transition" 
-                autoFocus 
+
               />
             </div>
             <div>
-              <label className="text-slate-400 text-xs uppercase tracking-wider font-semibold mb-1 block">Emoji</label>
-              <input 
+              <label htmlFor={formFieldId + '-emoji-2'} className="text-slate-400 text-xs uppercase tracking-wider font-semibold mb-1 block">Emoji</label>
+              <input id={formFieldId + '-emoji-2'}
                 value={emoji} 
                 onChange={e => setEmoji(e.target.value)} 
                 placeholder="🏖️ 🎂 🍕" 
@@ -372,8 +374,8 @@ const MomentsTab: React.FC<{ isAdm: boolean }> = ({ isAdm }) => {
               />
             </div>
             <div>
-              <label className="text-slate-400 text-xs uppercase tracking-wider font-semibold mb-1 block">Date</label>
-              <input 
+              <label htmlFor={formFieldId + '-date-3'} className="text-slate-400 text-xs uppercase tracking-wider font-semibold mb-1 block">Date</label>
+              <input id={formFieldId + '-date-3'}
                 type="date" 
                 value={date} 
                 onChange={e => setDate(e.target.value)} 
@@ -733,9 +735,9 @@ const GameNightTab: React.FC<{ isAdm: boolean; householdMembers: User[] }> = ({ 
           return (
             <div key={g.id} className="bg-slate-900/60 backdrop-blur-md border border-slate-800/80 rounded-2xl overflow-hidden shadow-md">
               <div 
-                className="px-4 py-3.5 flex items-center justify-between gap-3 cursor-pointer hover:bg-slate-800/40 transition select-none" 
-                onClick={() => setExpandedGame(isExp ? null : g.id)}
+                className="relative px-4 py-3.5 flex items-center justify-between gap-3 cursor-pointer hover:bg-slate-800/40 transition select-none"
               >
+                <button type="button" aria-label={g.name} aria-expanded={isExp} className="absolute inset-0 rounded-[inherit] focus-ring" onClick={() => setExpandedGame(isExp ? null : g.id)} />
                 <div className="flex items-center gap-3">
                   <div className="w-9 h-9 rounded-xl bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-purple-400">
                     <Gamepad2 className="w-5 h-5" />
@@ -757,7 +759,7 @@ const GameNightTab: React.FC<{ isAdm: boolean; householdMembers: User[] }> = ({ 
                   {isAdm && (
                     <button 
                       onClick={e => { e.stopPropagation(); delGame(g.id); }} 
-                      className="text-slate-500 hover:text-rose-400 transition p-1.5 focus-ring"
+                      className="relative z-10 text-slate-500 hover:text-rose-400 transition p-1.5 focus-ring"
                       title="Remove game"
                     >
                       <Trash2 className="w-3.5 h-3.5" />

@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import React, { useState, useEffect } from 'react';
 import { Plus, Trash2, CheckCircle2, Circle, RotateCcw, ShoppingCart } from 'lucide-react';
 import { loadJSON, saveJSON, uid, canDelete, householdPersons } from '@/lib/familyos';
@@ -72,6 +73,7 @@ const SwipeableItemRow: React.FC<SwipeableItemRowProps> = ({ children, onSwipeLe
 };
 
 const Shopping: React.FC = () => {
+  const formFieldId = useId();
   const { currentUser, currentRole, householdMembers } = useAppContext();
   const { toast } = useToast();
   const PERSONS = ['Anyone', ...householdPersons(householdMembers).filter((p) => p !== 'Family' && p !== 'General')];
@@ -289,14 +291,13 @@ const Shopping: React.FC = () => {
         <div className="bg-slate-900/80 backdrop-blur-md border border-white/10 rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-xl">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="sm:col-span-2">
-              <label className="text-slate-400 text-xs font-semibold uppercase tracking-wider mb-1.5 block">Item name</label>
-              <input
+              <label htmlFor={formFieldId + '-item-name-1'} className="text-slate-400 text-xs font-semibold uppercase tracking-wider mb-1.5 block">Item name</label>
+              <input id={formFieldId + '-item-name-1'}
                 value={name}
                 onChange={e => setName(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && addItem()}
                 placeholder="e.g. Oat Milk, Tide Pods, Fresh Apples..."
                 className="w-full bg-white/[0.04] border border-white/10 focus:border-emerald-500 focus:bg-white/[0.07] rounded-xl px-4 py-2.5 text-white text-sm placeholder-slate-500 outline-none transition-all shadow-inner"
-                autoFocus
               />
               {name.trim() && guessCategory(name.trim(), activeTab) !== activeTab && (
                 <div className="text-amber-300/90 text-xs mt-1.5 font-medium flex items-center gap-1">
@@ -305,8 +306,8 @@ const Shopping: React.FC = () => {
               )}
             </div>
             <div>
-              <label className="text-slate-400 text-xs font-semibold uppercase tracking-wider mb-1.5 block">Qty</label>
-              <input
+              <label htmlFor={formFieldId + '-qty-2'} className="text-slate-400 text-xs font-semibold uppercase tracking-wider mb-1.5 block">Qty</label>
+              <input id={formFieldId + '-qty-2'}
                 value={quantity}
                 onChange={e => setQuantity(e.target.value)}
                 placeholder="1"
@@ -314,8 +315,8 @@ const Shopping: React.FC = () => {
               />
             </div>
             <div>
-              <label className="text-slate-400 text-xs font-semibold uppercase tracking-wider mb-1.5 block">Assigned to</label>
-              <select
+              <label htmlFor={formFieldId + '-assigned-to-3'} className="text-slate-400 text-xs font-semibold uppercase tracking-wider mb-1.5 block">Assigned to</label>
+              <select id={formFieldId + '-assigned-to-3'}
                 value={assignedTo}
                 onChange={e => setAssignedTo(e.target.value)}
                 className="w-full bg-slate-900 border border-white/10 focus:border-emerald-500 rounded-xl px-4 py-2.5 text-white text-sm outline-none transition-all"
@@ -374,7 +375,6 @@ const Shopping: React.FC = () => {
                   onChange={e => setEditText(e.target.value)}
                   onBlur={saveEdit}
                   onKeyDown={e => { if (e.key === 'Enter') saveEdit(); if (e.key === 'Escape') setEditingId(null); }}
-                  autoFocus
                   className="w-full bg-white/[0.05] border border-emerald-500 rounded-lg px-2.5 py-1 text-white text-sm outline-none"
                 />
               ) : (
