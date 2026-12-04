@@ -225,7 +225,7 @@ export const HaWebhookBodySchema = z.discriminatedUnion('event', [
 export const DeviceControlBodySchema = z.object({
   deviceId: z.string().trim().min(1).max(200),
   action: z.enum(['turn_on', 'turn_off', 'toggle', 'lock', 'unlock', 'open_cover', 'close_cover', 'start', 'stop', 'return_to_base', 'set_brightness', 'set_temperature', 'set_color']),
-  params: z.record(z.unknown()).optional(),
+  params: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const VoiceTriggerWebhookBodySchema = z.object({
@@ -237,7 +237,7 @@ export const VoiceTriggerActionSchema = z.object({
   type: z.literal('device'),
   deviceId: z.string().trim().min(1).max(200),
   action: z.enum(['turn_on', 'turn_off', 'toggle', 'lock', 'unlock', 'open_cover', 'close_cover', 'start', 'stop', 'return_to_base', 'set_brightness', 'set_temperature', 'set_color']),
-  params: z.record(z.unknown()).optional(),
+  params: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const VoiceTriggerManageBodySchema = z.discriminatedUnion('action', [
@@ -247,14 +247,14 @@ export const VoiceTriggerManageBodySchema = z.discriminatedUnion('action', [
     trigger: z.string().trim().min(1).max(100),
     deviceId: z.string().trim().min(1).max(200),
     deviceAction: z.enum(['turn_on', 'turn_off', 'toggle', 'lock', 'unlock', 'open_cover', 'close_cover', 'start', 'stop', 'return_to_base', 'set_brightness', 'set_temperature', 'set_color']),
-    params: z.record(z.unknown()).optional(),
+    params: z.record(z.string(), z.unknown()).optional(),
   }),
   z.object({ action: z.literal('remove'), trigger: z.string().trim().min(1).max(100) }),
   z.object({ action: z.literal('rotateToken') }),
 ]);
 
 export const SecretaryBodySchema = z.object({
-  item: z.record(z.unknown()),
+  item: z.record(z.string(), z.unknown()),
   type: z.string().min(1),
   familyMembers: z.array(z.string()).optional(),
   token: z.string().optional(),
@@ -358,7 +358,7 @@ export const BriefingJsonInputSchema = z.object({
   start: z.string().min(1),
   source: z.string().min(1),
   content: z.string().min(1).max(MAX_PROMPT_CHARS),
-  meta: z.array(z.record(z.unknown())).max(25).optional(),
+  meta: z.array(z.record(z.string(), z.unknown())).max(25).optional(),
 });
 
 // Output shape the LLM must return from secretary enrichment — validated

@@ -23,7 +23,7 @@ beforeEach(() => {
 
 describe('POST /api/setup — setDevicePermission', () => {
   it('rejects with 401 when there is no bearer token', async () => {
-    const res = await handler(req({ action: 'setDevicePermission', memberId: '11111111-1111-1111-1111-111111111111', canControlDevices: true }, ''));
+    const res = await handler(req({ action: 'setDevicePermission', memberId: '11111111-1111-4111-8111-111111111111', canControlDevices: true }, ''));
     expect(res.status).toBe(401);
   });
 
@@ -32,10 +32,10 @@ describe('POST /api/setup — setDevicePermission', () => {
     fetchMock
       .mockResolvedValueOnce(jsonRes({ id: 'auth-1', email: 'parent@example.com' })) // getAuthUserId
       .mockResolvedValueOnce(jsonRes([{ id: 'admin-member-id', household_id: 'h1', role: 'admin' }])) // caller lookup
-      .mockResolvedValueOnce(jsonRes([{ id: '11111111-1111-1111-1111-111111111111', role: 'child' }])) // target lookup
+      .mockResolvedValueOnce(jsonRes([{ id: '11111111-1111-4111-8111-111111111111', role: 'child' }])) // target lookup
       .mockResolvedValueOnce(jsonRes({}, true)); // PATCH
 
-    const res = await handler(req({ action: 'setDevicePermission', memberId: '11111111-1111-1111-1111-111111111111', canControlDevices: true }));
+    const res = await handler(req({ action: 'setDevicePermission', memberId: '11111111-1111-4111-8111-111111111111', canControlDevices: true }));
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.ok).toBe(true);
@@ -51,7 +51,7 @@ describe('POST /api/setup — setDevicePermission', () => {
       .mockResolvedValueOnce(jsonRes({ id: 'auth-1', email: 'kid@example.com' }))
       .mockResolvedValueOnce(jsonRes([{ id: 'kid-member-id', household_id: 'h1', role: 'child' }]));
 
-    const res = await handler(req({ action: 'setDevicePermission', memberId: '22222222-2222-2222-2222-222222222222', canControlDevices: true }));
+    const res = await handler(req({ action: 'setDevicePermission', memberId: '22222222-2222-4222-8222-222222222222', canControlDevices: true }));
     expect(res.status).toBe(403);
   });
 
@@ -62,7 +62,7 @@ describe('POST /api/setup — setDevicePermission', () => {
       .mockResolvedValueOnce(jsonRes([{ id: 'admin-member-id', household_id: 'h1', role: 'admin' }]))
       .mockResolvedValueOnce(jsonRes([])); // target lookup — empty, not found
 
-    const res = await handler(req({ action: 'setDevicePermission', memberId: '33333333-3333-3333-3333-333333333333', canControlDevices: true }));
+    const res = await handler(req({ action: 'setDevicePermission', memberId: '33333333-3333-4333-8333-333333333333', canControlDevices: true }));
     expect(res.status).toBe(404);
   });
 
@@ -71,9 +71,9 @@ describe('POST /api/setup — setDevicePermission', () => {
     fetchMock
       .mockResolvedValueOnce(jsonRes({ id: 'auth-1', email: 'parent@example.com' }))
       .mockResolvedValueOnce(jsonRes([{ id: 'admin-member-id', household_id: 'h1', role: 'admin' }]))
-      .mockResolvedValueOnce(jsonRes([{ id: '44444444-4444-4444-4444-444444444444', role: 'admin' }]));
+      .mockResolvedValueOnce(jsonRes([{ id: '44444444-4444-4444-8444-444444444444', role: 'admin' }]));
 
-    const res = await handler(req({ action: 'setDevicePermission', memberId: '44444444-4444-4444-4444-444444444444', canControlDevices: true }));
+    const res = await handler(req({ action: 'setDevicePermission', memberId: '44444444-4444-4444-8444-444444444444', canControlDevices: true }));
     expect(res.status).toBe(400);
   });
 });
@@ -110,10 +110,10 @@ describe('POST /api/setup — updateRole clears a stale device-control grant', (
     fetchMock
       .mockResolvedValueOnce(jsonRes({ id: 'auth-1', email: 'super@example.com' }))
       .mockResolvedValueOnce(jsonRes([{ id: 'super-member-id', household_id: 'h1', role: 'superadmin' }]))
-      .mockResolvedValueOnce(jsonRes([{ id: '11111111-1111-1111-1111-111111111111' }])) // target-in-household check
+      .mockResolvedValueOnce(jsonRes([{ id: '11111111-1111-4111-8111-111111111111' }])) // target-in-household check
       .mockResolvedValueOnce(jsonRes({}, true)); // PATCH
 
-    const res = await handler(req({ action: 'updateRole', memberId: '11111111-1111-1111-1111-111111111111', role: 'child' }));
+    const res = await handler(req({ action: 'updateRole', memberId: '11111111-1111-4111-8111-111111111111', role: 'child' }));
     expect(res.status).toBe(200);
 
     const patchCall = fetchMock.mock.calls[3];

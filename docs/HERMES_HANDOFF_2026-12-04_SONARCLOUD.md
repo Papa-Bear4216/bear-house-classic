@@ -7,6 +7,7 @@ Reviewed 336 unique open findings across 17 rules from scan revision `280f3c6f6a
 - [x] Hardened randomness, model JSON parsing, Promise handling, and numeric checks.
 - [x] Hardened CI dependency installation and Android backup and transport defaults. Generated Android dependency verification checksums.
 - [x] Passed 1,052 web tests, TypeScript checks, API configuration check, Vite build, and Android debug builds with checksum verification.
+- [x] Fixed a pre-existing Zod 4 compatibility problem found by Linux CI. The locked dependency set passes all 1,052 tests.
 - [ ] Reconcile issue closures against a fresh SonarCloud scan of the published commit.
 
 Issue links below identify the original findings. Each issue is listed once at its highest impact. SonarCloud can count one issue in more than one impact facet.
