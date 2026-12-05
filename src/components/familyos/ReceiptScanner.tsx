@@ -1,4 +1,5 @@
 import React, { useRef, useState, useEffect, useCallback } from 'react';
+import { createCameraPreview } from '@/lib/cameraPreview';
 import { X, ScanLine, Camera, Check, Trash2, Loader2, Upload } from 'lucide-react';
 import { callClaudeVision, callGeminiVision, getGeminiDailyUsage, type PantryCategory } from '@/lib/familyos';
 import { tryOnDeviceVision } from '@/lib/onDeviceVision';
@@ -24,7 +25,7 @@ type Provider = 'claude' | 'gemini';
 const ReceiptScanner: React.FC<Props> = ({ onClose, onSave }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
+  const [cameraPreview] = useState(createCameraPreview);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [scanMode, setScanMode] = useState<ScanMode>('receipt');
@@ -37,31 +38,18 @@ const ReceiptScanner: React.FC<Props> = ({ onClose, onSave }) => {
   const [scannedItems, setScannedItems] = useState<ScannedPantryItem[] | null>(null);
   const [geminiUsage, setGeminiUsage] = useState(() => getGeminiDailyUsage());
 
-  const stopAll = useCallback(() => {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
-    }
-  }, []);
+  const stopAll = useCallback(() => cameraPreview.stop(), [cameraPreview]);
 
   const startCamera = useCallback(async () => {
-    stopAll();
     setUploadedImage(null);
     try {
       if (!navigator.mediaDevices?.getUserMedia) {
+        cameraPreview.stop();
         setStatus('Camera not available on this browser. Use Upload Photo.');
         setCameraFailed(true);
         return;
       }
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
-        audio: false,
-      });
-      streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        videoRef.current.play();
-      }
+      if (!(await cameraPreview.start(navigator.mediaDevices, () => videoRef.current))) return;
       setStatus('Ready to scan');
       setCameraFailed(false);
     } catch (err: unknown) {
@@ -77,17 +65,17 @@ const ReceiptScanner: React.FC<Props> = ({ onClose, onSave }) => {
         setStatus('Camera unavailable. You can still upload a photo below.');
       }
     }
-  }, [stopAll]);
+  }, [cameraPreview]);
 
   useEffect(() => {
-    startCamera();
+    void startCamera();
     return () => stopAll();
   }, [startCamera, stopAll]);
 
   const retryCamera = () => {
     setCameraFailed(false);
     setStatus('Starting camera…');
-    startCamera();
+    void startCamera();
   };
 
   const captureFrame = useCallback((): string | null => {
@@ -301,7 +289,7 @@ const ReceiptScanner: React.FC<Props> = ({ onClose, onSave }) => {
                 <button
                   onClick={() => {
                     setUploadedImage(null);
-                    startCamera();
+                    void startCamera();
                   }}
                   disabled={analyzing}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
@@ -405,7 +393,7 @@ const ReceiptScanner: React.FC<Props> = ({ onClose, onSave }) => {
               onClick={() => {
                 setScannedItems(null);
                 setUploadedImage(null);
-                startCamera();
+                void startCamera();
               }}
               className="flex-1 py-2.5 text-xs font-semibold text-slate-400 border border-slate-700 rounded-xl hover:bg-slate-800"
             >
