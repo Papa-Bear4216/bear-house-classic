@@ -11,6 +11,10 @@ vi.mock('./_db.js', () => ({
   resolveHouseholdId: vi.fn(),
   resolveCallerMember: vi.fn(),
   dbGetHermesModelTier: vi.fn(),
+  // buildHermesContext (real module) reads these when a surface is set.
+  dbGet: vi.fn(),
+  dbGetHouseholdMembersByHouseholdId: vi.fn(),
+  dbGetHouseholdMemory: vi.fn(),
 }));
 
 vi.mock('./_aiKeys.js', () => ({
@@ -27,7 +31,7 @@ vi.mock('./_aiModels.js', () => ({
 }));
 
 import { resolveChatInput } from './_postChat.js';
-import { resolveHouseholdId, resolveCallerMember, dbGetHermesModelTier } from './_db.js';
+import { resolveHouseholdId, resolveCallerMember, dbGetHermesModelTier, dbGet, dbGetHouseholdMembersByHouseholdId, dbGetHouseholdMemory } from './_db.js';
 import { resolveAiKeys } from './_aiKeys.js';
 import { checkRateLimit } from './_rateLimit.js';
 
@@ -178,5 +182,39 @@ describe('server/postChat.resolveChatInput', () => {
 
     const res = await resolveChatInput(req({ prompt: 'hi' }));
     expect((res as any).input.effectiveSystem).toContain('Hermes');
+  });
+
+  it('returns 403 when kids-monster is requested without a verified sealed child identity', async () => {
+    vi.mocked(resolveHouseholdId).mockResolvedValue('household-1');
+    vi.mocked(resolveAiKeys).mockResolvedValue({ anthropicKey: 'sk-ant-1', geminiKey: undefined });
+    // beforeEach leaves resolveCallerMember as null — no caller, no memberId,
+    // so the sealed Monster identity check must fail closed.
+    const res = await resolveChatInput(req({ prompt: 'roar', surface: 'kids-monster' }));
+    expect(res).toMatchObject({
+      kind: 'error', status: 403,
+      body: { error: 'Forbidden: invalid sealed Monster Hermes identity.' },
+    });
+  });
+
+  it('builds household context when a surface is set, reporting memory facts and tool count', async () => {
+    vi.mocked(resolveHouseholdId).mockResolvedValue('household-1');
+    vi.mocked(resolveCallerMember).mockResolvedValue({
+      householdId: 'household-1', memberId: 'm-admin', role: 'admin', canControlDevices: true,
+    });
+    vi.mocked(resolveAiKeys).mockResolvedValue({ anthropicKey: 'sk-ant-1', geminiKey: undefined });
+    vi.mocked(dbGetHouseholdMembersByHouseholdId).mockResolvedValue([
+      { id: 'm-admin', name: 'Dad', role: 'admin' },
+    ]);
+    vi.mocked(dbGetHouseholdMemory).mockResolvedValue([
+      { id: 'mem-1', text: 'Dad likes strong coffee.' },
+    ]);
+    vi.mocked(dbGet).mockResolvedValue(null);
+
+    const res = await resolveChatInput(req({ prompt: 'hi', surface: 'floating-chat' }));
+    expect(res.kind).toBe('ai');
+    const input = (res as any).input;
+    expect(input.effectiveSystem).toContain('Dad (admin)');
+    expect(input.effectiveSystem).toContain('Dad likes strong coffee.');
+    expect(input.hermesMeta).toMatchObject({ surface: 'floating-chat', memoryFacts: 1, toolsCount: 0 });
   });
 });

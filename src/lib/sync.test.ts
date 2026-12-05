@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { pullFromCloud, pushToCloud, isWriteQueued, getOfflineSyncStatus, retryOfflineWrites, clearLocalHouseholdCache, subscribeToRealtime } from './sync';
+import { pullFromCloud, pushToCloud, isWriteQueued, getOfflineSyncStatus, getOfflineSyncSnapshot, subscribeOfflineSyncStatus, retryOfflineWrites, clearLocalHouseholdCache, subscribeToRealtime } from './sync';
 
 const realtime = vi.hoisted(() => ({
   on: vi.fn(),
@@ -324,5 +324,95 @@ describe('household data cache isolation', () => {
     expect(store.has('familyos_messages')).toBe(false);
     expect(store.has('sync_data_owner')).toBe(false);
     expect(store.get('theme')).toBe('dark');
+  });
+});
+
+describe('offline sync snapshot', () => {
+  it('returns the cached snapshot while nothing changed and a fresh one when it does', () => {
+    const first = getOfflineSyncSnapshot();
+    expect(getOfflineSyncSnapshot()).toBe(first);
+
+    const originalNavigator = (globalThis as any).navigator;
+    vi.stubGlobal('navigator', { onLine: false });
+    try {
+      const offline = getOfflineSyncSnapshot();
+      expect(offline).not.toBe(first);
+      expect(offline.online).toBe(false);
+      expect(getOfflineSyncSnapshot()).toBe(offline);
+    } finally {
+      if (originalNavigator === undefined) delete (globalThis as any).navigator;
+      else vi.stubGlobal('navigator', originalNavigator);
+    }
+
+    const restored = getOfflineSyncSnapshot();
+    expect(restored.online).toBe(first.online);
+    expect(restored).not.toBe(first);
+  });
+});
+
+describe('subscribeOfflineSyncStatus', () => {
+  it('works without a window and unsubscribes cleanly', async () => {
+    const callback = vi.fn();
+    const unsubscribe = subscribeOfflineSyncStatus(callback);
+    expect(typeof unsubscribe).toBe('function');
+    unsubscribe();
+    // A pull notifies sync listeners — the unsubscribed callback must not fire.
+    await pullFromCloud('household-1');
+    expect(callback).not.toHaveBeenCalled();
+  });
+
+  it('wires online/offline window events and removes them on unsubscribe', async () => {
+    const listeners = new Map<string, Array<() => void>>();
+    const addEventListener = vi.fn((event: string, cb: () => void) => {
+      const list = listeners.get(event) ?? [];
+      list.push(cb);
+      listeners.set(event, list);
+    });
+    const removeEventListener = vi.fn((event: string, cb: () => void) => {
+      listeners.set(event, (listeners.get(event) ?? []).filter((fn) => fn !== cb));
+    });
+    vi.stubGlobal('window', { addEventListener, removeEventListener });
+    try {
+      const callback = vi.fn();
+      const unsubscribe = subscribeOfflineSyncStatus(callback);
+      expect(addEventListener).toHaveBeenCalledWith('online', callback);
+      expect(addEventListener).toHaveBeenCalledWith('offline', callback);
+
+      listeners.get('online')!.forEach((fn) => fn());
+      expect(callback).toHaveBeenCalledTimes(1);
+
+      unsubscribe();
+      expect(removeEventListener).toHaveBeenCalledWith('online', callback);
+      expect(removeEventListener).toHaveBeenCalledWith('offline', callback);
+      expect(listeners.get('online')).toHaveLength(0);
+
+      // The sync-listener half is unsubscribed too.
+      callback.mockClear();
+      await pullFromCloud('household-1');
+      expect(callback).not.toHaveBeenCalled();
+    } finally {
+      delete (globalThis as any).window;
+    }
+  });
+});
+
+describe('realtime channel teardown failure', () => {
+  it('warns instead of throwing when the channel cannot be removed, and only tries once', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const channel = {};
+      realtime.on.mockReturnValue({ subscribe: () => channel });
+      realtime.removeChannel.mockClear();
+      realtime.removeChannel.mockRejectedValueOnce(new Error('gone'));
+      const dispose = subscribeToRealtime('household-1');
+      dispose();
+      await vi.waitFor(() =>
+        expect(warn).toHaveBeenCalledWith('Could not remove the household realtime channel.'));
+      expect(realtime.removeChannel).toHaveBeenCalledWith(channel);
+      dispose();
+      expect(realtime.removeChannel).toHaveBeenCalledTimes(1);
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

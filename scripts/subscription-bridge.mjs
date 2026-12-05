@@ -19,43 +19,38 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { timingSafeEqual } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 
 const HOME = process.env.USERPROFILE || process.env.HOME || '';
-const PROVIDERS = {
+export const PROVIDERS = {
   claude: { cmd: 'claude', cred: join(HOME, '.claude', '.credentials.json'), login: 'claude auth login' },
   codex: { cmd: 'codex', cred: join(HOME, '.codex', 'auth.json'), login: 'codex login' },
   antigravity: { cmd: 'agy', cred: join(HOME, '.gemini', 'oauth_creds.json'), login: 'agy (sign in, then exit)' },
 };
-const MAX_BODY = 256 * 1024;
+export const MAX_BODY = 256 * 1024;
 const OUT_CAP = 1024 * 1024;
-const TIMEOUT_MS = 60_000;
-const MODEL_RE = /^[a-zA-Z0-9_][a-zA-Z0-9_\-./:]*$/;
+export const TIMEOUT_MS = 60_000;
+export const MODEL_RE = /^[a-zA-Z0-9_][a-zA-Z0-9_\-./:]*$/;
 
-const signedIn = (p) => !!HOME && existsSync(PROVIDERS[p].cred);
+export const signedIn = (p) => !!HOME && existsSync(PROVIDERS[p].cred);
 
-if (process.argv[2] === 'status') {
-  for (const p of Object.keys(PROVIDERS)) {
-    console.log(`${p.padEnd(12)} ${signedIn(p) ? 'signed in' : `NOT signed in -> run: ${PROVIDERS[p].login}`}`);
-  }
-  process.exit(0);
+/** Pure auth check, exported for tests: constant-time compare of a Bearer token. */
+export function isAuthed(authorization, token) {
+  const got = Buffer.from((authorization || '').replace(/^Bearer\s+/i, ''));
+  const want = Buffer.from(token || '');
+  return got.length === want.length && got.length > 0 && timingSafeEqual(got, want);
 }
 
-const TOKEN = process.env.SUBSCRIPTION_BRIDGE_TOKEN || '';
-if (TOKEN.length < 24) {
-  console.error('Set SUBSCRIPTION_BRIDGE_TOKEN to a random string of 24+ characters.');
-  process.exit(1);
-}
-
-function childEnv() {
+export function childEnv() {
   const env = { ...process.env };
   for (const k of ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'OPENROUTER_API_KEY', 'GEMINI_API_KEY',
     'GOOGLE_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'SUBSCRIPTION_BRIDGE_TOKEN']) delete env[k];
   return env;
 }
 
-function run(cmd, args, stdin, cwd) {
+export function run(cmd, args, stdin, cwd) {
   return new Promise((resolve, reject) => {
     const child = spawn(cmd, args, { cwd, env: childEnv(), windowsHide: true, shell: false, stdio: ['pipe', 'pipe', 'pipe'] });
     let out = '', err = '', done = false;
@@ -70,7 +65,7 @@ function run(cmd, args, stdin, cwd) {
   });
 }
 
-function lastJsonLine(text, pred) {
+export function lastJsonLine(text, pred) {
   let found;
   for (const line of text.split(/\r?\n/)) {
     const t = line.trim();
@@ -80,7 +75,7 @@ function lastJsonLine(text, pred) {
   return found;
 }
 
-async function complete(provider, prompt, system, model) {
+export async function complete(provider, prompt, system, model) {
   const dir = await mkdtemp(join(tmpdir(), 'bh-bridge-'));
   const stdin = [system, prompt, 'Reply with the answer only. Do not edit files, run commands, or use tools.']
     .filter(Boolean).join('\n\n');
@@ -120,38 +115,60 @@ async function complete(provider, prompt, system, model) {
   }
 }
 
-const authed = (req) => {
-  const got = Buffer.from((req.headers.authorization || '').replace(/^Bearer\s+/i, ''));
-  const want = Buffer.from(TOKEN);
-  return got.length === want.length && timingSafeEqual(got, want);
-};
 const send = (res, status, obj) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
 
-let busy = 0;
-http.createServer(async (req, res) => {
-  if (!authed(req)) return send(res, 401, { error: 'Unauthorized' });
-  if (req.method === 'GET' && req.url === '/status') {
-    return send(res, 200, Object.fromEntries(Object.keys(PROVIDERS).map((p) => [p, signedIn(p)])));
+/** Create (but do not start listening on) the bridge server for a token. */
+export function startBridge(token, port) {
+  let busy = 0;
+  const server = http.createServer(async (req, res) => {
+    if (!isAuthed(req.headers.authorization, token)) return send(res, 401, { error: 'Unauthorized' });
+    if (req.method === 'GET' && req.url === '/status') {
+      return send(res, 200, Object.fromEntries(Object.keys(PROVIDERS).map((p) => [p, signedIn(p)])));
+    }
+    if (req.method !== 'POST' || req.url !== '/complete') return send(res, 404, { error: 'Not found' });
+    const chunks = []; let size = 0;
+    for await (const c of req) { size += c.length; if (size > MAX_BODY) return send(res, 413, { error: 'Too large' }); chunks.push(c); }
+    let body;
+    try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { return send(res, 400, { error: 'Bad JSON' }); }
+    const { provider, prompt, system, model } = body || {};
+    if (!PROVIDERS[provider]) return send(res, 400, { error: 'provider must be claude, codex or antigravity' });
+    if (typeof prompt !== 'string' || !prompt.trim()) return send(res, 400, { error: 'prompt required' });
+    if (!signedIn(provider)) return send(res, 503, { error: `Not signed in. Run: ${PROVIDERS[provider].login}` });
+    if (busy >= 2) return send(res, 429, { error: 'Busy' });
+    busy++;
+    try {
+      const t0 = Date.now();
+      const text = await complete(provider, prompt, typeof system === 'string' ? system : '', model);
+      console.log(`${new Date().toISOString()} /complete ${provider} ok ${Date.now() - t0}ms (${prompt.length} chars in)`);
+      send(res, 200, { text });
+    } catch (e) {
+      send(res, 502, { error: e instanceof Error ? e.message : 'failed' });
+    } finally { busy--; }
+  });
+  server.listen(port, '127.0.0.1');
+  return server;
+}
+
+export function printStatus() {
+  for (const p of Object.keys(PROVIDERS)) {
+    console.log(`${p.padEnd(12)} ${signedIn(p) ? 'signed in' : `NOT signed in -> run: ${PROVIDERS[p].login}`}`);
   }
-  if (req.method !== 'POST' || req.url !== '/complete') return send(res, 404, { error: 'Not found' });
-  const chunks = []; let size = 0;
-  for await (const c of req) { size += c.length; if (size > MAX_BODY) return send(res, 413, { error: 'Too large' }); chunks.push(c); }
-  let body;
-  try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { return send(res, 400, { error: 'Bad JSON' }); }
-  const { provider, prompt, system, model } = body || {};
-  if (!PROVIDERS[provider]) return send(res, 400, { error: 'provider must be claude, codex or antigravity' });
-  if (typeof prompt !== 'string' || !prompt.trim()) return send(res, 400, { error: 'prompt required' });
-  if (!signedIn(provider)) return send(res, 503, { error: `Not signed in. Run: ${PROVIDERS[provider].login}` });
-  if (busy >= 2) return send(res, 429, { error: 'Busy' });
-  busy++;
-  try {
-    const t0 = Date.now();
-    const text = await complete(provider, prompt, typeof system === 'string' ? system : '', model);
-    console.log(`${new Date().toISOString()} /complete ${provider} ok ${Date.now() - t0}ms (${prompt.length} chars in)`);
-    send(res, 200, { text });
-  } catch (e) {
-    send(res, 502, { error: e instanceof Error ? e.message : 'failed' });
-  } finally { busy--; }
-}).listen(Number(process.env.SUBSCRIPTION_BRIDGE_PORT) || 8791, '127.0.0.1', () => {
-  console.log(`subscription bridge on 127.0.0.1:${process.env.SUBSCRIPTION_BRIDGE_PORT || 8791}`);
-});
+}
+
+// CLI entry only — importing this module (e.g. from a test) must not exit
+// the process or start a server. Behaviour when run directly is unchanged.
+const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  if (process.argv[2] === 'status') {
+    printStatus();
+    process.exit(0);
+  }
+  const TOKEN = process.env.SUBSCRIPTION_BRIDGE_TOKEN || '';
+  if (TOKEN.length < 24) {
+    console.error('Set SUBSCRIPTION_BRIDGE_TOKEN to a random string of 24+ characters.');
+    process.exit(1);
+  }
+  const port = Number(process.env.SUBSCRIPTION_BRIDGE_PORT) || 8791;
+  startBridge(TOKEN, port);
+  console.log(`subscription bridge on 127.0.0.1:${port}`);
+}

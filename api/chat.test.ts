@@ -1,11 +1,15 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-vi.mock('./_db.js', () => ({ resolveHouseholdId: vi.fn(), resolveCallerMember: vi.fn(), dbGetHermesModelTier: vi.fn(), dbLogHermesRepair: vi.fn() }));
+vi.mock('./_db.js', () => ({
+  resolveHouseholdId: vi.fn(), resolveCallerMember: vi.fn(), dbGetHermesModelTier: vi.fn(), dbLogHermesRepair: vi.fn(),
+  // buildHermesContext (real module) reads these when a surface is set.
+  dbGet: vi.fn(), dbGetHouseholdMembersByHouseholdId: vi.fn(), dbGetHouseholdMemory: vi.fn(),
+}));
 vi.mock('./_aiKeys.js', () => ({ resolveAiKeys: vi.fn() }));
 vi.mock('./_rateLimit.js', () => ({ checkRateLimit: vi.fn() }));
 
 import handler, { buildClaudeRequestBody } from './chat';
-import { resolveHouseholdId, resolveCallerMember, dbGetHermesModelTier } from './_db.js';
+import { resolveHouseholdId, resolveCallerMember, dbGetHermesModelTier, dbLogHermesRepair, dbGet, dbGetHouseholdMembersByHouseholdId, dbGetHouseholdMemory } from './_db.js';
 import { resolveAiKeys } from './_aiKeys.js';
 import { checkRateLimit } from './_rateLimit.js';
 
@@ -877,5 +881,64 @@ describe('POST /api/chat', () => {
     expect(decls).not.toContain('manageMember');
     expect(decls).not.toContain('controlDevice');
     expect(decls).toContain('addTask');
+  });
+});
+
+describe('POST /api/chat — sealed surface and Gemini repair logging', () => {
+  it('rejects kids-monster without a verified sealed child identity', async () => {
+    authed();
+    const res = await handler(req({ prompt: 'roar', surface: 'kids-monster' }));
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: 'Forbidden: invalid sealed Monster Hermes identity.' });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('builds household context for a named surface and reports memory facts in hermesMeta', async () => {
+    authed();
+    vi.mocked(dbGetHouseholdMembersByHouseholdId).mockResolvedValue([
+      { id: 'm-admin', name: 'Dad', role: 'admin' },
+    ]);
+    vi.mocked(dbGetHouseholdMemory).mockResolvedValue([
+      { id: 'mem-1', text: 'Dad likes strong coffee.' },
+    ]);
+    vi.mocked(dbGet).mockResolvedValue(null);
+    vi.mocked(fetch).mockResolvedValueOnce(claudeOk('hello'));
+
+    const res = await handler(req({ prompt: 'hi', surface: 'floating-chat' }));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.text).toBe('hello');
+    expect(body.hermesMeta).toMatchObject({ surface: 'floating-chat', memoryFacts: 1, toolsCount: 0 });
+    // The household context (members + memory) was folded into the system prompt.
+    const claudeBody = JSON.parse(vi.mocked(fetch).mock.calls[0][1]!.body as string);
+    expect(JSON.stringify(claudeBody.system)).toContain('Dad likes strong coffee.');
+  });
+
+  it('logs a tool_degraded repair when Gemini drops every action and returns no text', async () => {
+    authed();
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(claudeDown())
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          candidates: [{
+            finishReason: 'STOP',
+            content: { parts: [{ functionCall: { name: 'notARealTool', args: {} } }] },
+          }],
+        }),
+      } as Response);
+
+    const res = await handler(req({ prompt: 'do the thing', enableTools: true }));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.text).toBe('I attempted to perform an action, but it could not be validated or was cut off.');
+    expect(body.actions).toEqual([]);
+    expect(body.droppedActions).toBe(1);
+    expect(dbLogHermesRepair).toHaveBeenCalledWith('household-1', expect.objectContaining({
+      issueType: 'tool_degraded',
+      // Fixed with the coverage work: singular "was" when 1 action dropped.
+      detail: '1 Gemini tool action was rejected or truncated by validation.',
+      success: false,
+    }));
   });
 });

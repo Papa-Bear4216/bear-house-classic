@@ -13,7 +13,8 @@ vi.mock('./_financeCore.js', () => ({ syncMemberFinance: vi.fn() }));
 
 import handler from './finance';
 import { dbGet, dbSet, resolveCallerMember } from './_db.js';
-import { fetchAccounts } from './_simplefin.js';
+import { claimAccessUrl, fetchAccounts } from './_simplefin.js';
+import { DisallowedUrlError } from './_urlAllowlist.js';
 import { checkRateLimit } from './_rateLimit.js';
 
 function req(body: unknown, auth = 'Bearer valid-token') {
@@ -251,3 +252,50 @@ describe('POST /api/finance — recategorize', () => {
   });
 });
 
+
+describe('POST /api/finance — connect error handling', () => {
+  const connectReq = () => req({ action: 'connect', setupToken: 'setup-token-123', person: 'Dad' });
+
+  it('rejects a setup token pointing at a disallowed URL with 400', async () => {
+    vi.mocked(claimAccessUrl).mockRejectedValue(new DisallowedUrlError('URL host is not a permitted destination'));
+
+    const res = await handler(connectReq());
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'That SimpleFIN setup token is not allowed.' });
+    expect(dbSet).not.toHaveBeenCalled();
+  });
+
+  it('returns the SimpleFIN error verbatim with 400 for known claim failures', async () => {
+    vi.mocked(claimAccessUrl).mockRejectedValue(new Error('Invalid SimpleFIN setup token'));
+    expect((await handler(connectReq())).status).toBe(400);
+
+    vi.mocked(claimAccessUrl).mockRejectedValue(new Error('SimpleFIN claim failed: 401 Unauthorized'));
+    const res = await handler(connectReq());
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'SimpleFIN claim failed: 401 Unauthorized' });
+  });
+
+  it('returns 500 for an unexpected claim failure and never stores a half-claimed connection', async () => {
+    vi.mocked(claimAccessUrl).mockRejectedValue(new Error('bank gateway exploded'));
+
+    const res = await handler(connectReq());
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: 'bank gateway exploded' });
+    expect(dbSet).not.toHaveBeenCalled();
+  });
+
+  it('stores the claimed access URL with an empty institution list on success', async () => {
+    vi.mocked(claimAccessUrl).mockResolvedValue('https://bridge.simplefin.org/access/abc');
+    vi.mocked(dbSet).mockResolvedValue(undefined);
+
+    const res = await handler(connectReq());
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, institutions: [] });
+    expect(dbSet).toHaveBeenCalledWith(
+      'simplefin_access_m1',
+      'h1',
+      expect.objectContaining({ accessUrl: 'https://bridge.simplefin.org/access/abc', person: 'Dad', institutions: [] }),
+      'm1',
+    );
+  });
+});

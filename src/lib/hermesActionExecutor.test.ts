@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KEYS, loadJSON } from './familyos';
 import { apiUrl } from './api';
+import { MEALS_STORAGE_KEY, defaultPlan } from '@/components/familyos/sections/mealPlannerShared';
+import { CARS_STORAGE_KEY } from '@/components/familyos/sections/carMaintenanceKeys';
 import { executeAction, toDueTimestamp, type Action } from './hermesActionExecutor';
 
 vi.mock('./householdAuth', () => ({ getAccessToken: async () => 'test-token' }));
@@ -117,5 +119,199 @@ describe('executeAction', () => {
   it('returns a failure when a service request rejects', async () => {
     fetchMock.mockRejectedValueOnce(new Error('offline'));
     await expect(run('discoverSmartHome', {})).resolves.toEqual({ ok: false, result: 'Error: offline' });
+  });
+
+  it('stores an appointment with a date, and without one', async () => {
+    await expect(run('addAppointment', { title: 'Dentist', type: 'Dental', date: '2026-12-25', person: 'Robin' }))
+      .resolves.toMatchObject({ ok: true });
+    await expect(run('addAppointment', { type: 'Checkup' })).resolves.toMatchObject({ ok: true });
+    const appts = loadJSON<any[]>('familyos_appointments', []);
+    expect(appts).toHaveLength(2);
+    expect(appts[1]).toMatchObject({ title: 'Dentist', date: new Date('2026-12-25').getTime() });
+    expect(appts[0]).toMatchObject({ title: 'Checkup', date: null });
+  });
+
+  it('clears the week meal plan back to the default', async () => {
+    const plan = defaultPlan();
+    plan.Monday.Dinner = 'Leftover tacos';
+    localStorage.setItem(MEALS_STORAGE_KEY, JSON.stringify(plan));
+    await expect(run('clearWeekMeals', {})).resolves.toEqual({ ok: true, result: "Cleared the week's meal plan" });
+    expect(loadJSON(MEALS_STORAGE_KEY, null)).toEqual(defaultPlan());
+  });
+
+  it('sets a meal plan entry and rejects an invalid day', async () => {
+    await expect(run('setMealPlan', {
+      day: 'Monday', meal: 'Dinner', name: 'Tacos', cook: 'Robin',
+      ingredients: [{ name: 'Tortillas', quantity: 8, unit: 'pcs' }],
+    })).resolves.toMatchObject({ ok: true });
+    expect(loadJSON(MEALS_STORAGE_KEY, null).Monday.Dinner).toBe('Tacos');
+    await expect(run('setMealPlan', { day: 'Funday', meal: 'Dinner', name: 'Tacos' }))
+      .resolves.toMatchObject({ ok: false });
+  });
+
+  it('marks a planned meal cooked and decrements the pantry, or reports no recipe', async () => {
+    await expect(run('markMealCooked', { day: 'Monday', meal: 'Dinner' }))
+      .resolves.toEqual({ ok: false, result: 'No recipe recorded for Monday Dinner — plan it from the Meals tab first' });
+
+    const plan = defaultPlan();
+    plan.Monday.cookedIngredients = { Dinner: [{ name: 'Eggs', quantity: 2, unit: 'pcs' }] };
+    localStorage.setItem(MEALS_STORAGE_KEY, JSON.stringify(plan));
+    localStorage.setItem('familyos_pantry', JSON.stringify([
+      { id: 'p1', name: 'Eggs', quantity: 5, unit: 'pcs', category: 'Dairy' },
+      { id: 'p2', name: 'Milk', quantity: 1, unit: 'gal', category: 'Dairy' },
+    ]));
+    await expect(run('markMealCooked', { day: 'Monday', meal: 'Dinner' }))
+      .resolves.toEqual({ ok: true, result: 'Marked Dinner cooked for Monday and updated the pantry' });
+    const pantry = loadJSON<any[]>('familyos_pantry', []);
+    expect(pantry.find((i) => i.id === 'p1').quantity).toBe(3);
+    expect(pantry.find((i) => i.id === 'p2').quantity).toBe(1);
+    expect(loadJSON(MEALS_STORAGE_KEY, null).Monday.cookedAt.Dinner).toEqual(expect.any(Number));
+  });
+
+  it('logs a car maintenance entry only for a matching car', async () => {
+    await expect(run('addCarMaintenanceEntry', { carMatch: 'traverse', type: 'Oil change' }))
+      .resolves.toMatchObject({ ok: false });
+    localStorage.setItem(CARS_STORAGE_KEY, JSON.stringify([
+      { id: 'car-1', name: 'Traverse', entries: [] },
+    ]));
+    await expect(run('addCarMaintenanceEntry', { carMatch: 'TRAVERSE', type: 'Oil change', mileage: '120000' }))
+      .resolves.toEqual({ ok: true, result: 'Logged Oil change for Traverse' });
+    const cars = loadJSON<any[]>(CARS_STORAGE_KEY, []);
+    expect(cars[0].entries).toHaveLength(1);
+    expect(cars[0].entries[0]).toMatchObject({ type: 'Oil change', mileage: '120000' });
+  });
+
+  it('runs a generic domain action and rejects an unknown domain', async () => {
+    await expect(run('genericAction', { domain: 'shopping', op: 'add', params: { name: 'Milk' } }))
+      .resolves.toMatchObject({ ok: true });
+    expect(loadJSON('familyos_shopping', [])).toEqual([
+      expect.objectContaining({ name: 'Milk', source: 'hermes' }),
+    ]);
+    await expect(run('genericAction', { domain: 'nope', op: 'add' }))
+      .resolves.toMatchObject({ ok: false });
+  });
+
+  it('controls a device and reports the service result', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ ok: true }));
+    await expect(run('controlDevice', { domain: 'light', service: 'turn_on', entityId: 'light.kitchen' }))
+      .resolves.toEqual({ ok: true, result: 'turn on: light.kitchen' });
+    expect(fetchMock).toHaveBeenCalledWith(apiUrl('/api/ha-control'), expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ domain: 'light', service: 'turn_on', entityId: 'light.kitchen' }),
+    }));
+  });
+
+  it('surfaces a device-control failure, falling back to the status text when the body is not JSON', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ error: 'HA down' }, { status: 500 }));
+    await expect(run('controlDevice', { service: 'turn_on', entityId: 'light.kitchen' }))
+      .resolves.toEqual({ ok: false, result: "Couldn't control light.kitchen: HA down" });
+
+    fetchMock.mockResolvedValueOnce(new Response('not-json', { status: 500, statusText: 'Server Broke' }));
+    await expect(run('controlDevice', { service: 'turn_on', entityId: 'light.kitchen' }))
+      .resolves.toEqual({ ok: false, result: "Couldn't control light.kitchen: Server Broke" });
+  });
+
+  it('lists discovered devices, reports none found, and surfaces discovery failures', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({
+      count: 2,
+      entities: [
+        { friendly_name: 'Kitchen Light', entity_id: 'light.kitchen', state: 'on' },
+        { friendly_name: 'Thermostat', entity_id: 'climate.main', state: 'heat' },
+      ],
+    }));
+    await expect(run('discoverSmartHome', {})).resolves.toEqual({
+      ok: true,
+      result: 'Found 2 device(s): Kitchen Light (light.kitchen, on), Thermostat (climate.main, heat)',
+    });
+
+    fetchMock.mockResolvedValueOnce(Response.json({ count: 0, entities: [] }));
+    await expect(run('discoverSmartHome', {})).resolves.toEqual({ ok: true, result: 'No controllable devices found' });
+
+    fetchMock.mockResolvedValueOnce(Response.json({ error: 'nope' }, { status: 503 }));
+    await expect(run('discoverSmartHome', {})).resolves.toEqual({ ok: false, result: "Couldn't list devices: nope" });
+  });
+
+  it('surfaces a notification failure from the server', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ error: 'push failed' }, { status: 500 }));
+    await expect(run('notifyPerson', { person: 'Robin', body: 'Hi' }))
+      .resolves.toEqual({ ok: false, result: "Couldn't notify Robin: push failed" });
+  });
+
+  it('removes a member, reports a failed removal, and skips unknown members', async () => {
+    await expect(run('manageMember', { op: 'remove', person: 'Unknown' }))
+      .resolves.toMatchObject({ ok: false });
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fetchMock.mockResolvedValueOnce(Response.json({ error: 'Forbidden' }, { status: 403 }));
+    await expect(run('manageMember', { op: 'remove', person: 'Robin' }))
+      .resolves.toEqual({ ok: false, result: "Couldn't remove Robin: Forbidden" });
+    expect(fetchMock).toHaveBeenCalledWith(apiUrl('/api/setup'), expect.objectContaining({
+      body: JSON.stringify({ action: 'removeMember', memberId: 'member-1' }),
+    }));
+
+    fetchMock.mockResolvedValueOnce(Response.json({ ok: true }));
+    await expect(run('manageMember', { op: 'remove', person: 'robin' }))
+      .resolves.toEqual({ ok: true, result: 'Removed Robin from the family' });
+  });
+
+  it('updates a member role on success and rejects an unknown operation', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ ok: true }));
+    await expect(run('manageMember', { op: 'updateRole', person: 'Robin', role: 'child' }))
+      .resolves.toEqual({ ok: true, result: "Updated Robin's role to child" });
+    await expect(run('manageMember', { op: 'updateRole', person: 'Unknown', role: 'child' }))
+      .resolves.toMatchObject({ ok: false });
+
+    await expect(run('manageMember', { op: 'explode', person: 'Robin' }))
+      .resolves.toEqual({ ok: false, result: 'Unknown member management operation: "explode"' });
+  });
+
+  it('saves memory, queues it when the write fails, and requires text', async () => {
+    await expect(run('updateMemory', { memory: '   ' }))
+      .resolves.toEqual({ ok: false, result: 'Memory text is required' });
+
+    fetchMock.mockResolvedValueOnce(Response.json({ ok: true }));
+    await expect(run('updateMemory', { memory: 'Robin likes tea' }))
+      .resolves.toEqual({ ok: true, result: 'Memory saved' });
+
+    fetchMock.mockResolvedValueOnce(new Response('', { status: 503 }));
+    await expect(run('updateMemory', { memory: 'Robin likes coffee' }))
+      .resolves.toEqual({ ok: false, result: 'Memory write queued on this device for retry' });
+  });
+
+  it('supersedes the closest memory on a correction for a known member', async () => {
+    const notes = [
+      { id: 'old-1', text: 'Robin likes tea in the morning', status: 'active', subject_member_id: 'member-1', created_at: '2026-01-01T00:00:00Z' },
+      { id: 'old-2', text: 'Robin drinks coffee every morning', status: 'active', subject_member_id: 'member-1', created_at: '2026-02-01T00:00:00Z' },
+      { id: 'old-3', text: 'Robin drinks coffee every morning', status: 'superseded', subject_member_id: 'member-1', created_at: '2026-03-01T00:00:00Z' },
+      { id: 'other', text: 'Someone drinks coffee every morning', status: 'active', subject_member_id: 'member-2', created_at: '2026-02-01T00:00:00Z' },
+    ];
+    const setStatusBodies: any[] = [];
+    fetchMock.mockImplementation(async (_url, init) => {
+      const body = init?.body ? JSON.parse(String(init.body)) : {};
+      if (init?.method === 'GET') return Response.json({ notes });
+      if (body.action === 'setStatus') {
+        setStatusBodies.push(body);
+        return Response.json({ ok: true });
+      }
+      return Response.json({ ok: true });
+    });
+    await expect(run('updateMemory', {
+      memory: 'Robin drinks coffee in the morning', kind: 'correction', subject: 'Robin',
+    })).resolves.toEqual({ ok: true, result: 'Memory saved' });
+    // old-2 shares the most words with the replacement; old-3 is already
+    // superseded and the other member's note must never be touched.
+    expect(setStatusBodies).toEqual([{ action: 'setStatus', id: 'old-2', status: 'superseded' }]);
+  });
+
+  it('does not supersede on a correction with no matching member', async () => {
+    fetchMock.mockResolvedValue(Response.json({ ok: true }));
+    await expect(run('updateMemory', { memory: 'Someone likes tea', kind: 'correction', subject: 'Nobody' }))
+      .resolves.toEqual({ ok: true, result: 'Memory saved' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects an unknown action type', async () => {
+    await expect(run('bogus' as Action['type'], {}))
+      .resolves.toEqual({ ok: false, result: 'Unknown action: bogus' });
   });
 });

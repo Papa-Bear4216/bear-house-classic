@@ -9,6 +9,8 @@ import {
   loadCustodySwaps,
   saveCustodySwaps,
   formatLocalDateKey,
+  parseDateToDays,
+  resolveCustomPatternHouse,
   DEFAULT_CUSTODY_SCHEDULE,
   getCustodyDayDetails,
   DEFAULT_NON_TRADITIONAL_CONFIG,
@@ -19,6 +21,7 @@ import {
   type CustomCustodyConfig,
   type RightOfFirstChoiceConfig,
 } from './custody';
+import { KEYS } from './familyos';
 
 class MemoryStorage implements Storage {
   private store = new Map<string, string>();
@@ -546,6 +549,141 @@ describe('custody library', () => {
       const match = loadedSwaps.find((s) => s.id === res.swap?.id);
       expect(match?.isFirstChoice).toBe(true);
       expect(match?.firstChoiceHours).toBe(5);
+    });
+  });
+
+  describe('uncovered branches', () => {
+    it('rejects impossible calendar dates in parseDateToDays', () => {
+      expect(parseDateToDays('2026-13-01')).toBeNaN();
+      expect(parseDateToDays('2026-01-32')).toBeNaN();
+      expect(parseDateToDays('2026-00-10')).toBeNaN();
+      expect(parseDateToDays('2026-10-05')).toBe(Math.floor(Date.UTC(2026, 9, 5) / 86400000));
+    });
+
+    it('resolves the custom pattern through getHouseForDate, alternating weekends', () => {
+      const schedule: CustodySchedule = {
+        ...DEFAULT_CUSTODY_SCHEDULE,
+        pattern: 'custom',
+        startDate: '2026-01-05', // Monday
+      };
+      // Weekday overnight stays with the bedtime parent (primary/Dad).
+      expect(getHouseForDate('2026-01-07', schedule)).toBe('primary');
+      // First weekend on/after the anchor belongs to the first-weekend parent.
+      expect(getHouseForDate('2026-01-10', schedule)).toBe('primary');
+      // The following weekend alternates to the other parent.
+      expect(getHouseForDate('2026-01-17', schedule)).toBe('secondary');
+    });
+
+    it('falls back to the bedtime parent when the custom pattern has no valid anchor', () => {
+      const schedule: CustodySchedule = {
+        ...DEFAULT_CUSTODY_SCHEDULE,
+        pattern: 'custom',
+        startDate: 'not-a-date',
+        customConfig: { ...DEFAULT_NON_TRADITIONAL_CONFIG, bedtimeOvernightParent: 'secondary' },
+      };
+      expect(resolveCustomPatternHouse('2026-01-07', schedule)).toBe('secondary');
+      expect(getHouseForDate('2026-01-07', schedule)).toBe('secondary');
+    });
+
+    it('applies the latest approved swap in day details and flips the house on the makeup date', () => {
+      const schedule: CustodySchedule = {
+        ...DEFAULT_CUSTODY_SCHEDULE,
+        pattern: 'alternating_weeks',
+        startDate: '2026-10-05',
+      };
+      const base: CustodySwapRequest = {
+        id: 'swap-1',
+        childName: 'Emma',
+        requesterId: 'user-dad',
+        requesterName: 'Dad',
+        targetHouse: 'secondary',
+        currentDate: '2026-10-06',
+        makeupDate: '2026-10-13',
+        status: 'approved',
+        createdAt: 1000,
+        resolvedAt: 2000,
+      };
+      // An older resolution for the same day said primary — the latest wins.
+      const older: CustodySwapRequest = { ...base, id: 'swap-0', targetHouse: 'primary', createdAt: 500, resolvedAt: 1000 };
+      const swaps = [older, base];
+
+      const details = getCustodyDayDetails('2026-10-06', schedule, swaps, 'Emma');
+      expect(details.hasSwap).toBe(true);
+      expect(details.house).toBe('secondary');
+      expect(details.summaryLabel).toContain('Swap');
+
+      // Makeup date returns the child to the opposite house.
+      const makeup = getCustodyDayDetails('2026-10-13', schedule, swaps, 'Emma');
+      expect(makeup.hasSwap).toBe(true);
+      expect(makeup.house).toBe('primary');
+
+      // Another child's day is untouched by Emma's swap.
+      const leo = getCustodyDayDetails('2026-10-06', schedule, swaps, 'Leo');
+      expect(leo.hasSwap).toBe(false);
+      expect(leo.house).toBe('primary');
+    });
+
+    it('returns an empty breakdown for an invalid or reversed overnight range', () => {
+      const schedule: CustodySchedule = { ...DEFAULT_CUSTODY_SCHEDULE, pattern: 'alternating_weeks', startDate: '2026-10-05' };
+      expect(calculateOvernights('junk', '2026-01-02', schedule)).toEqual({
+        primary: 0, secondary: 0, total: 0, primaryPercent: 50, secondaryPercent: 50,
+        splitDaysCount: 0, secondaryAfterSchoolVisits: 0, primaryAfterSchoolVisits: 0,
+      });
+      expect(calculateOvernights('2026-01-10', '2026-01-05', schedule).total).toBe(0);
+    });
+
+    it('counts primary after-school visits when the primary parent covers after-school', () => {
+      const schedule: CustodySchedule = {
+        ...DEFAULT_CUSTODY_SCHEDULE,
+        pattern: 'split_day_alternating_weekends',
+        startDate: '2026-10-05',
+        customConfig: { ...DEFAULT_NON_TRADITIONAL_CONFIG, afterSchoolParent: 'primary' },
+      };
+      // Mon-Thu 2026-10-05..08 are all split weekdays.
+      const result = calculateOvernights('2026-10-05', '2026-10-08', schedule);
+      expect(result.splitDaysCount).toBe(4);
+      expect(result.primaryAfterSchoolVisits).toBe(4);
+      expect(result.secondaryAfterSchoolVisits).toBe(0);
+    });
+
+    it('self-heals an inverted stored schedule and backfills the first-choice policy', () => {
+      const customPolicy: RightOfFirstChoiceConfig = { ...DEFAULT_FIRST_CHOICE_CONFIG, triggerHours: 8 };
+      const stored: CustodySchedule = {
+        ...DEFAULT_CUSTODY_SCHEDULE,
+        firstChoicePolicy: undefined as unknown as RightOfFirstChoiceConfig,
+        primaryParentName: 'Mom',
+        secondaryParentName: 'Dad',
+        customConfig: {
+          ...DEFAULT_NON_TRADITIONAL_CONFIG,
+          morningSchoolParent: 'secondary',
+          bedtimeOvernightParent: 'secondary',
+          firstChoicePolicy: customPolicy,
+        },
+      };
+      mockLocalStorage.setItem(KEYS.custodySchedule, JSON.stringify(stored));
+
+      const loaded = loadCustodySchedule();
+      expect(loaded.primaryParentName).toBe('Dad');
+      expect(loaded.secondaryParentName).toBe('Mom');
+      expect(loaded.primaryHouseName).toBe("Dad's House");
+      expect(loaded.secondaryHouseName).toBe("Mom's House");
+      expect(loaded.customConfig?.morningSchoolParent).toBe('primary');
+      expect(loaded.customConfig?.bedtimeOvernightParent).toBe('primary');
+      expect(loaded.customConfig?.afterSchoolParent).toBe('secondary');
+      expect(loaded.customConfig?.firstWeekendParent).toBe('primary');
+      expect(loaded.firstChoicePolicy).toEqual(customPolicy);
+
+      // The migration is persisted, so a second load returns the healed schedule.
+      expect(loadCustodySchedule().primaryParentName).toBe('Dad');
+    });
+
+    it('keeps an existing first-choice policy instead of backfilling', () => {
+      const stored: CustodySchedule = {
+        ...DEFAULT_CUSTODY_SCHEDULE,
+        firstChoicePolicy: { ...DEFAULT_FIRST_CHOICE_CONFIG, triggerHours: 2 },
+      };
+      mockLocalStorage.setItem(KEYS.custodySchedule, JSON.stringify(stored));
+      expect(loadCustodySchedule().firstChoicePolicy?.triggerHours).toBe(2);
     });
   });
 });

@@ -162,6 +162,49 @@ describe('POST /api/memory', () => {
     const res = await handler(req('POST', { action: 'add', text: 'Test text' }));
     expect(res.status).toBe(500);
   });
+
+  it('logs a successful supersede repair when setStatus supersedes a row', async () => {
+    setAdmin();
+    vi.mocked(dbSetMemoryStatus).mockResolvedValue(undefined);
+
+    const res = await handler(req('POST', {
+      action: 'setStatus', id: '00000000-0000-4000-8000-000000000004', status: 'superseded',
+    }));
+    expect(res.status).toBe(200);
+    expect(dbLogHermesRepair).toHaveBeenCalledWith('household-123', expect.objectContaining({
+      issueType: 'memory_supersede',
+      detail: 'Replaced an active memory row (00000000-0000-4000-8000-000000000004).',
+      actionTaken: 'Marked the old fact superseded after writing its correction',
+      success: true,
+    }));
+  });
+
+  it('logs a failed supersede repair and returns 500 when the supersede itself fails', async () => {
+    setAdmin();
+    vi.mocked(dbSetMemoryStatus).mockRejectedValue(new Error('row locked'));
+
+    const res = await handler(req('POST', {
+      action: 'setStatus', id: '00000000-0000-4000-8000-000000000004', status: 'superseded',
+    }));
+    expect(res.status).toBe(500);
+    expect(dbLogHermesRepair).toHaveBeenCalledWith('household-123', expect.objectContaining({
+      issueType: 'memory_supersede',
+      detail: expect.stringContaining('Failed to supersede memory row (00000000-0000-4000-8000-000000000004): row locked'),
+      actionTaken: 'Correction remains active; old memory row needs review',
+      success: false,
+    }));
+  });
+
+  it('does not log a repair when a non-supersede status update fails', async () => {
+    setAdmin();
+    vi.mocked(dbSetMemoryStatus).mockRejectedValue(new Error('row locked'));
+
+    const res = await handler(req('POST', {
+      action: 'setStatus', id: '00000000-0000-4000-8000-000000000004', status: 'archived',
+    }));
+    expect(res.status).toBe(500);
+    expect(dbLogHermesRepair).not.toHaveBeenCalled();
+  });
 });
 
 describe('Other methods on /api/memory', () => {

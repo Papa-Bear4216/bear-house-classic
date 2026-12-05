@@ -13,7 +13,11 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text-summary', 'lcov'],
-      include: ['src/**/*.{ts,tsx}', 'api/**/*.ts', 'middleware.ts'],
+      // scripts/subscription-bridge.mjs is a real source file Sonar counts
+      // (sonar.sources=.): it is import-safe (CLI entry is main-guarded) and
+      // covered by api/subscription-bridge.test.ts. Do not remove it to game
+      // coverage — it is tested, not excluded.
+      include: ['src/**/*.{ts,tsx}', 'api/**/*.ts', 'middleware.ts', 'scripts/**/*.mjs'],
       exclude: ['**/*.test.ts', '**/*.test.tsx', '**/*.d.ts'],
     },
     env: {
