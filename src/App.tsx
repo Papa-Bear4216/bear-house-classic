@@ -157,18 +157,22 @@ const App = () => {
   useEffect(() => {
     if (authState !== 'ready') return;
 
-    const resumeSession = () => { loadSessionRef.current(); };
+    let active = true;
+    const resumeSession = () => {
+      if (active) loadSessionRef.current();
+    };
 
     const onVisibilityChange = () => {
       if (document.visibilityState === 'visible') resumeSession();
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
 
-    const listenerPromise = CapacitorApp.addListener('resume', resumeSession);
+    const listenerPromise = CapacitorApp.addListener('resume', resumeSession).catch(() => null);
 
     return () => {
+      active = false;
       document.removeEventListener('visibilitychange', onVisibilityChange);
-      listenerPromise.then((l) => l.remove());
+      void listenerPromise.then((listener) => listener?.remove()).catch(() => undefined);
     };
   }, [authState]);
 
@@ -179,10 +183,12 @@ const App = () => {
   // before falling back to /setup's "create a new household" flow.
   useEffect(() => {
     if (authState !== 'signed_out') return;
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (!session?.user) return;
-      if (authStateRef.current !== 'signed_out') return; // stale — state moved on (e.g. login handled)
+    let active = true;
+    const isCurrent = () => active && authStateRef.current === 'signed_out';
+    void supabase.auth.getSession().then(async ({ data: { session } }) => {
+      if (!session?.user || !isCurrent()) return;
       const token = await getAccessToken();
+      if (!isCurrent()) return;
       if (token) {
         try {
           const res = await fetch(apiUrl('/api/setup'), {
@@ -190,11 +196,14 @@ const App = () => {
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
             body: JSON.stringify({ action: 'claimInvite' }),
           });
-          if (res.ok) { if (authStateRef.current === 'signed_out') loadSession(); return; }
+          if (res.ok) { if (isCurrent()) loadSession(); return; }
         } catch { /* fall through to /setup */ }
       }
-      if (authStateRef.current === 'signed_out') setAuthState('needs_setup');
+      if (isCurrent()) setAuthState('needs_setup');
+    }).catch(() => {
+      if (isCurrent()) console.warn('Could not load the sign-in session.');
     });
+    return () => { active = false; };
   }, [authState, loadSession]);
 
   const handleLogout = useCallback(() => setAuthState('signed_out'), []);

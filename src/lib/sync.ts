@@ -457,12 +457,14 @@ async function doPush(key: string, value: unknown, householdId: string | null = 
 }
 
 export function subscribeToRealtime(householdId: string): () => void {
+  let active = true;
   const channel = supabase
     .channel('family_data_changes')
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'family_data', filter: `household_id=eq.${householdId}` },
       (payload) => {
+        if (!active) return;
         if (payload.new && typeof payload.new === 'object' && 'key' in payload.new) {
           const row = payload.new as { key: string; value: unknown; updated_at?: string };
           // Don't apply a remote change to a key we have a queued local
@@ -476,7 +478,13 @@ export function subscribeToRealtime(householdId: string): () => void {
     )
     .subscribe();
 
-  return () => { supabase.removeChannel(channel); };
+  return () => {
+    if (!active) return;
+    active = false;
+    void supabase.removeChannel(channel).catch(() => {
+      console.warn('Could not remove the household realtime channel.');
+    });
+  };
 }
 
 export function isSyncEnabled() { return syncEnabled; }

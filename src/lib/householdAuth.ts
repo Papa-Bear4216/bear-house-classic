@@ -47,20 +47,28 @@ export async function signInWithGoogle(): Promise<void> {
 export function initNativeAuthRedirect(): () => void {
   if (!Capacitor.isNativePlatform()) return () => {};
 
+  let active = true;
   const listenerPromise = CapacitorApp.addListener('appUrlOpen', async ({ url }) => {
-    if (!url.startsWith(NATIVE_REDIRECT_URL)) return;
-    await Browser.close();
+    if (!active || !url.startsWith(NATIVE_REDIRECT_URL)) return;
+    await Browser.close().catch(() => undefined);
+    if (!active) return;
 
     const hash = url.split('#')[1] ?? '';
     const params = new URLSearchParams(hash);
     const access_token = params.get('access_token');
     const refresh_token = params.get('refresh_token');
     if (access_token && refresh_token) {
-      await supabase.auth.setSession({ access_token, refresh_token });
+      await supabase.auth.setSession({ access_token, refresh_token }).catch(() => {
+        console.warn('Could not complete the native sign-in.');
+      });
     }
-  });
+  }).catch(() => null);
 
-  return () => { listenerPromise.then((l) => l.remove()); };
+  return () => {
+    if (!active) return;
+    active = false;
+    void listenerPromise.then((listener) => listener?.remove()).catch(() => undefined);
+  };
 }
 
 export async function signOut(): Promise<void> {
