@@ -42,3 +42,7 @@ supabase/.temp/
 # Android release keystore — never commit signing keys
 familyos-release.keystore
 
+/test-results/
+/playwright-report/
+/playwright/.cache/
+/.env.test

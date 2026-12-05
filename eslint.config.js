@@ -7,7 +7,7 @@ import { defineConfig } from 'eslint/config';
 
 export default defineConfig([
   {
-    ignores: ['**/dist/**', 'coverage/**', '.vercel/**', 'node_modules/**', 'android/**', 'ios/**', '.claude/**'],
+    ignores: ['**/dist/**', 'coverage/**', '.vercel/**', 'node_modules/**', 'android/**', 'ios/**', '.claude/**', 'playwright-report/**', 'test-results/**', 'playwright/.cache/**'],
   },
   {
     files: ['**/*.{js,jsx}'],
