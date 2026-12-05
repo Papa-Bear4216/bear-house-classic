@@ -50,6 +50,26 @@ describe('camera preview lifecycle', () => {
     expect(getVideo).not.toHaveBeenCalled();
   });
 
+  it('ignores a permission rejection after a preview has been canceled', async () => {
+    const camera = createCameraPreview();
+    let rejectPermission: (error: Error) => void;
+    const getUserMedia = vi.fn(() => new Promise<MediaStream>((_resolve, reject) => { rejectPermission = reject; }));
+    const getVideo = vi.fn();
+    const opening = camera.start({ getUserMedia }, getVideo);
+    camera.stop();
+    rejectPermission(new Error('Permission prompt closed'));
+    await expect(opening).resolves.toBe(false);
+    expect(getVideo).not.toHaveBeenCalled();
+  });
+
+  it('owns the stream even if the video element is temporarily unavailable', async () => {
+    const camera = createCameraPreview();
+    const { stream, stop } = fakeStream();
+    await expect(camera.start({ getUserMedia: vi.fn().mockResolvedValue(stream) }, () => null)).resolves.toBe(true);
+    camera.stop();
+    expect(stop).toHaveBeenCalledOnce();
+  });
+
   it('releases the first stream when a newer preview starts', async () => {
     const camera = createCameraPreview();
     const first = fakeStream();

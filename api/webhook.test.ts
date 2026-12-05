@@ -94,6 +94,18 @@ describe('/api/webhook', () => {
     expect(res.status).toBe(400);
   });
 
+  it.each([
+    { body: { name: 'Utility', amount: '12.75', dueDate: '2026-10-22', recurring: 'true' },
+      expected: { name: 'Utility', amount: 12.75, dueDate: Date.UTC(2026, 9, 22), recurring: true } },
+    { body: { text: 'General bill' }, expected: { name: 'General bill', amount: 0, dueDate: null, recurring: false } },
+    { body: {}, expected: { name: 'Untitled bill', amount: 0, dueDate: null, recurring: false } },
+  ])('writes a bill with the supplied values or defaults', async ({ body, expected }) => {
+    global.fetch = vi.fn().mockResolvedValue(new Response(null, { status: 503 }));
+    const response = await handler(createPostReq({ type: 'bill', ...body }));
+    expect(response.status).toBe(200);
+    expect(dbPrepend).toHaveBeenCalledWith('familyos_bills', 'hh-1', expect.objectContaining(expected));
+  });
+
   it('handles NFC tag logging and task completion', async () => {
     vi.mocked(dbGet).mockResolvedValue([
       { id: 'task-1', text: 'Dishes', completed: false },

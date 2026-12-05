@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { resolveHouseholdId, resolveHouseholdIdByWebhookToken, dbSetHouseholdWebhookToken, soleHouseholdId, allHouseholdIds } from './_db';
+import { resolveCallerMember, resolveHouseholdId, resolveHouseholdIdByWebhookToken, dbSetHouseholdWebhookToken, soleHouseholdId, allHouseholdIds } from './_db';
 
 // Every function under test calls the global fetch() directly (no SDK) —
 // mocking fetch is the whole test surface here. Each test wires up the
@@ -21,6 +21,27 @@ beforeEach(() => {
   vi.unstubAllGlobals();
   process.env.SUPABASE_ANON_KEY = 'test-anon-key';
   process.env.SUPABASE_SERVICE_KEY = 'test-service-key';
+});
+
+describe('resolveCallerMember', () => {
+  it('uses the verified identity to load a household member and device permissions', async () => {
+    const fetchMock = mockFetchSequence([
+      { ok: true, json: { id: 'verified-user' } },
+      { ok: true, json: [{ id: 'member-1', household_id: 'house-1', role: 'child', can_control_devices: true }] },
+    ]);
+    await expect(resolveCallerMember('fixture-session')).resolves.toEqual({
+      memberId: 'member-1', householdId: 'house-1', role: 'child', canControlDevices: true,
+    });
+    const [url, options] = fetchMock.mock.calls[1];
+    expect(new URL(url).searchParams.get('auth_user_id')).toBe('eq.verified-user');
+    expect(options.headers.Authorization).toBe('Bearer test-service-key');
+  });
+
+  it('does not query household membership when the session is rejected', async () => {
+    const fetchMock = mockFetchSequence([{ ok: false }]);
+    await expect(resolveCallerMember('fixture-session')).resolves.toBeNull();
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
 });
 
 describe('resolveHouseholdId', () => {

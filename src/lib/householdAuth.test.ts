@@ -67,4 +67,20 @@ describe('native auth redirect lifecycle', () => {
       dispose();
     }
   });
+
+  it('ignores a redirect without a refresh token and contains a rejected sign-in', async () => {
+    mocks.addListener.mockResolvedValue({ remove: vi.fn() });
+    mocks.setSession.mockRejectedValueOnce(new Error('Session exchange failed'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const dispose = initNativeAuthRedirect();
+    try {
+      await mocks.addListener.mock.calls[0][1]({ url: 'com.bearhouse.app://auth-callback#access_token=fixture-access' });
+      expect(mocks.setSession).not.toHaveBeenCalled();
+      await mocks.addListener.mock.calls[0][1]({ url: returnUrl });
+      expect(warn).toHaveBeenCalledWith('Could not complete the native sign-in.');
+    } finally {
+      warn.mockRestore();
+      dispose();
+    }
+  });
 });
