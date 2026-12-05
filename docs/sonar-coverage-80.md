@@ -1,10 +1,15 @@
 # SonarCloud new-code coverage → 80%
 
-Branch: `test/sonar-coverage-80` (from master `1b137f8d`). Local commit only —
-not pushed, no PR opened. Sonar only re-measures on push/PR (Automatic
-Analysis); the numbers below are local measurements plus two independent
-projections of Sonar's new-code metric. Sonar is the arbiter — this branch
-is expected to pass, not proven to pass, until it is pushed.
+Branch: `test/sonar-coverage-80` (from master `1b137f8d`, rebased to `532da59`,
+pushed as `095125b`, draft PR #72). **Status Dec 5: Sonar has NOT confirmed
+80%.** The Sonar bot's "Quality Gate passed" on PR #72 is hollow — it reports
+from a duplicate project `…_classic2` with 0.0% new-code coverage, and the
+real project `Papa-Bear4216_bear-house-classic` has no PR #72 analysis at all.
+Root cause and the fix are in `docs/sonar-binding-fix.md`: a CI scanner step
+was added in this branch, but it needs a `SONAR_TOKEN` repo secret (user-only
+click) before it can produce a real PR analysis. Do not merge on the bot's
+word. The numbers below are local measurements plus two independent
+projections of Sonar's new-code metric. Sonar is the arbiter.
 
 ## Baseline (master 1b137f8d, verified live Dec 5 via SonarCloud API)
 
