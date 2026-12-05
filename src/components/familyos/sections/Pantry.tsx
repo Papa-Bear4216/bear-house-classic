@@ -41,7 +41,7 @@ const Pantry: React.FC = () => {
   const addItem = () => {
     if (!name.trim()) return;
     const item: PantryItem = {
-      id: uid(), name: name.trim(), quantity: parseFloat(quantity) || 0, unit: unit.trim(),
+      id: uid(), name: name.trim(), quantity: Number.parseFloat(quantity) || 0, unit: unit.trim(),
       category, updatedAt: Date.now(),
     };
     save([item, ...items]);

@@ -77,7 +77,7 @@ const WelcomeBackModal: React.FC<Props> = ({ days, reason, miles, onClose }) => 
 
   useEffect(() => {
     const controller = new AbortController();
-    generateBrief(controller.signal);
+    void generateBrief(controller.signal);
     return () => controller.abort();
   }, [generateBrief]);
 

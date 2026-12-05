@@ -21,7 +21,7 @@ describe('native auth redirect lifecycle', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mocks.close.mockResolvedValue(undefined);
-    mocks.setSession.mockResolvedValue(undefined);
+    mocks.setSession.mockResolvedValue({ error: null });
   });
 
   it('removes a late registration and ignores a callback after disposal', async () => {
@@ -52,5 +52,19 @@ describe('native auth redirect lifecycle', () => {
       refresh_token: 'fixture-refresh',
     });
     dispose();
+  });
+
+  it('handles a session error returned by the auth client', async () => {
+    mocks.addListener.mockResolvedValue({ remove: vi.fn() });
+    mocks.setSession.mockResolvedValueOnce({ error: new Error('Session expired') });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const dispose = initNativeAuthRedirect();
+    try {
+      await mocks.addListener.mock.calls[0][1]({ url: returnUrl });
+      expect(warn).toHaveBeenCalledWith('Could not complete the native sign-in.');
+    } finally {
+      warn.mockRestore();
+      dispose();
+    }
   });
 });

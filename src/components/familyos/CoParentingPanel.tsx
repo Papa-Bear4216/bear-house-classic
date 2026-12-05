@@ -40,9 +40,9 @@ export function CoParentingPanel() {
 
   const refreshStatus = useCallback(async (isActive: () => boolean = () => true) => {
     if (!householdId) return;
-    const token = await getAccessToken();
-    if (!token || !isActive()) return;
     try {
+      const token = await getAccessToken();
+      if (!token || !isActive()) return;
       const res = await authedFetch(apiUrl('/api/coparent-merge-consent'), {
         method: 'POST',
         body: JSON.stringify({ action: 'status' }),
@@ -203,8 +203,8 @@ export function CoParentingPanel() {
     let active = true;
     const isActive = () => active;
     if (householdId) {
-      refreshStatus(isActive);
-      refreshMembers(isActive);
+      void refreshStatus(isActive);
+      void refreshMembers(isActive);
     }
     return () => { active = false; };
   }, [householdId, refreshStatus, refreshMembers]);

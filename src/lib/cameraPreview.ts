@@ -29,7 +29,9 @@ export function createCameraPreview() {
       const video = getVideo();
       if (video) {
         video.srcObject = stream;
-        await video.play();
+        await video.play().catch(() => {
+          if (request === generation) console.warn('Could not start camera preview playback.');
+        });
       }
       return request === generation;
     } catch (error) {

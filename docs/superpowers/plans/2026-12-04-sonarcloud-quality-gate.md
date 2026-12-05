@@ -15,6 +15,13 @@ The project uses a previous-version baseline dated September 10, 2026. Sonar cla
 
 ## Execution plan
 
+### December 5 checkpoint
+
+- SonarCloud analysis `ec11d940-5e1b-41c6-a5be-52e46f618cbd` imported LCOV for the published `6fcec56` revision and classified Vitest files as tests. SonarCloud recalculated the previous-version baseline to October 8. The gate measured 33.76% new-code coverage and 1.82% duplication. Security remained B and reliability remained C in that baseline. [Published quality gate](https://sonarcloud.io/project/quality_gate?id=Papa-Bear4216_bear-house-classic)
+- Skip the duplication refactors in steps 4.2 and 4.3 while duplication remains below 3%. Keep the existing static policy pages and stream parsing behavior.
+- The implementation branch adds coverage reporting, applies the reviewed fixes across the report, and tests consent returns, native auth, realtime cleanup, camera ownership, URL normalization, and Hermes action behavior. Node 22 passed 1,078 tests across 115 files, with 31.75% repository line coverage. The mobile wheel preview passed initial focus, arrow navigation, Enter activation, and focus return.
+- Measure the branch in SonarCloud and compare issue IDs to the published report before merging. Continue coverage work using the remaining uncovered lines, starting with Hermes action and prompt paths, the server data helpers, and the subscription bridge.
+
 ### 1. Establish a comparable baseline
 
 - [ ] Reproduce the existing CI on Node 22 in a fresh checkout of `6fcec56` with `npm ci --ignore-scripts`. Record the test count, typecheck, lint, API validation, and build results. Use this checkout as the comparison point for every batch.

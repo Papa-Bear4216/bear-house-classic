@@ -330,7 +330,7 @@ const GradesTab: React.FC<{ isAdm: boolean; kids: string[] }> = ({ isAdm, kids: 
   const filtered = entries.filter(e => filterKid === 'All' || e.kid === filterKid);
 
   const gradeColor = (g: string) => {
-    const n = parseFloat(g);
+    const n = Number.parseFloat(g);
     if (!Number.isNaN(Number(n))) {
       if (n >= 90) return 'text-sage-500';
       if (n >= 80) return 'text-berry-400';
@@ -519,7 +519,7 @@ const AllowanceTab: React.FC<{ isAdm: boolean; kids: string[] }> = ({ isAdm, kid
   }), []);
   const add = () => {
     if (!amount || !reason.trim()) return;
-    save([{ id: uid(), kid, amount: parseFloat(amount), type, reason: reason.trim(), date, createdAt: Date.now() }, ...entries]);
+    save([{ id: uid(), kid, amount: Number.parseFloat(amount), type, reason: reason.trim(), date, createdAt: Date.now() }, ...entries]);
     setAmount(''); setReason(''); setShowForm(false);
   };
   const del = (id: string) => { if (isAdm) save(entries.filter(e => e.id !== id)); };

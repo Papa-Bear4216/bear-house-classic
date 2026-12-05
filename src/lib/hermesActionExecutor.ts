@@ -104,7 +104,7 @@ export async function executeAction(
       const bill = {
         id: uid(), createdAt: Date.now(), paid: false, source: 'hermes',
         name: p.name || 'Unnamed bill',
-        amount: typeof p.amount === 'number' ? p.amount : parseFloat(p.amount) || 0,
+        amount: typeof p.amount === 'number' ? p.amount : Number.parseFloat(p.amount) || 0,
         dueDate: p.dueDate || null,
         recurring: p.recurring || false,
         category: p.category || 'General',
@@ -170,7 +170,7 @@ export async function executeAction(
         id: uid(), createdAt: Date.now(), source: 'hermes',
         person: p.person || defaultPerson,
         emotion: p.emotion || 'neutral',
-        intensity: Math.min(5, Math.max(1, parseInt(p.intensity) || 3)),
+        intensity: Math.min(5, Math.max(1, Number.parseInt(p.intensity) || 3)),
         note: p.note || '',
       };
       saveJSON(KEYS.emotions, [entry, ...emotions]);

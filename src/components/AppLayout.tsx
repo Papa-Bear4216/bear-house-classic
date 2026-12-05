@@ -99,8 +99,8 @@ const AppLayout: React.FC = () => {
     if (presenceChecked.current) return;
     presenceChecked.current = true;
 
-    const homeLat = parseFloat(localStorage.getItem('home_lat') || '30.45');
-    const homeLon = parseFloat(localStorage.getItem('home_lon') || '-91.15');
+    const homeLat = Number.parseFloat(localStorage.getItem('home_lat') || '30.45');
+    const homeLon = Number.parseFloat(localStorage.getItem('home_lon') || '-91.15');
     const result = checkAutobrief(homeLat, homeLon);
     if (result.should) {
       setAutobrief({ days: result.days, reason: result.reason as 'offline' | 'location', miles: result.miles });

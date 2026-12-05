@@ -694,7 +694,7 @@ const GameNightTab: React.FC<{ isAdm: boolean; householdMembers: User[] }> = ({ 
   };
   const addScore = (gameId: string) => {
     if (!scoreValue) return;
-    save(games.map(g => g.id === gameId ? { ...g, scores: [...g.scores, { player: scorePlayer, score: parseFloat(scoreValue), date: scoreDate }] } : g));
+    save(games.map(g => g.id === gameId ? { ...g, scores: [...g.scores, { player: scorePlayer, score: Number.parseFloat(scoreValue), date: scoreDate }] } : g));
     setScoreValue('');
     triggerConfetti(undefined, undefined, 35);
   };

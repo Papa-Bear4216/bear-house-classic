@@ -45,10 +45,17 @@ export const HOME_ASSISTANT_POLICY: UrlAllowPolicy = {
   rejectIpLiterals: true,
 };
 
+function normalizeHostname(hostname: string): string {
+  const lower = hostname.toLowerCase();
+  let end = lower.length;
+  while (end > 0 && lower[end - 1] === '.') end -= 1;
+  return lower.slice(0, end);
+}
+
 /** Saved and probed HA base: https, allowlisted, no query/hash, no trailing slash. */
 export function canonicalHaBase(raw: string): string {
   const url = assertAllowedUrl(raw, HOME_ASSISTANT_POLICY);
-  url.hostname = url.hostname.toLowerCase().replace(/\.+$/, '');
+  url.hostname = normalizeHostname(url.hostname);
   url.search = '';
   url.hash = '';
   return url.toString().replace(/\/$/, '');
@@ -99,7 +106,7 @@ export function assertAllowedUrl(raw: string, policy: UrlAllowPolicy): URL {
   }
 
   // WHATWG keeps a trailing dot, so "localhost." would miss the label blocklist.
-  const host = url.hostname.toLowerCase().replace(/\.+$/, '');
+  const host = normalizeHostname(url.hostname);
   if (!host || host.split('.').some((label) => label === '')) {
     throw new DisallowedUrlError('Invalid hostname');
   }
@@ -223,7 +230,7 @@ function expandIpv6(host: string, groupCount: number): number[] | null {
     const nums: number[] = [];
     for (const p of parts) {
       if (!/^[0-9a-fA-F]{1,4}$/.test(p)) return null;
-      nums.push(parseInt(p, 16));
+      nums.push(Number.parseInt(p, 16));
     }
     return nums;
   };

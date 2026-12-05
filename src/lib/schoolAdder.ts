@@ -128,7 +128,7 @@ export function offlineParseSchoolStuff(
   let feeAmount: number | undefined;
   const moneyMatch = clean.match(/\$(\d+(?:\.\d{2})?)/);
   if (moneyMatch) {
-    feeAmount = parseFloat(moneyMatch[1]);
+    feeAmount = Number.parseFloat(moneyMatch[1]);
   }
 
   if (isPermissionSlip || isPayment) {

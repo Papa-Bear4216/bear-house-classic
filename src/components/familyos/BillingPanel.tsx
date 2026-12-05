@@ -11,10 +11,10 @@ export function BillingPanel() {
   const [extraSeats, setExtraSeats] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const refreshSeats = useCallback(async () => {
+  const refreshSeats = useCallback(async (isActive: () => boolean) => {
     if (!householdId) return;
     const token = await getAccessToken();
-    if (!token) return;
+    if (!token || !isActive()) return;
     const res = await fetch(apiUrl('/api/billing-seats'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -22,12 +22,18 @@ export function BillingPanel() {
     });
     if (res.ok) {
       const data = await res.json();
-      setSeats(data.seats);
-      setExtraSeats(data.extraSeats);
+      if (isActive()) {
+        setSeats(data.seats);
+        setExtraSeats(data.extraSeats);
+      }
     }
   }, [householdId]);
 
-  useEffect(() => { refreshSeats(); }, [refreshSeats]);
+  useEffect(() => {
+    let active = true;
+    void refreshSeats(() => active).catch(() => undefined);
+    return () => { active = false; };
+  }, [refreshSeats]);
 
   if (currentRole !== 'superadmin' && currentRole !== 'admin') return null;
   if (bypassBilling) return null;

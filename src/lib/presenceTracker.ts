@@ -26,8 +26,8 @@ export function recordLocation(lat: number, lon: number) {
   const last = log[log.length - 1];
   if (last && Date.now() - last.ts < 30 * 60 * 1000) return;
 
-  const homeLat = parseFloat(localStorage.getItem('home_lat') || '30.45');
-  const homeLon = parseFloat(localStorage.getItem('home_lon') || '-91.15');
+  const homeLat = Number.parseFloat(localStorage.getItem('home_lat') || '30.45');
+  const homeLon = Number.parseFloat(localStorage.getItem('home_lon') || '-91.15');
   const awayMiles = distanceMiles(lat, lon, homeLat, homeLon);
 
   log.push({ awayMiles, ts: Date.now() });
@@ -66,10 +66,10 @@ export interface AutoBriefResult {
  */
 export function checkAutobrief(homeLat = 30.45, homeLon = -91.15): AutoBriefResult {
   // Don't re-brief within 24h
-  const lastBriefed = parseInt(localStorage.getItem(BRIEFED_AT_KEY) || '0');
+  const lastBriefed = Number.parseInt(localStorage.getItem(BRIEFED_AT_KEY) || '0');
   if (Date.now() - lastBriefed < ONE_DAY_MS) return { should: false, days: 0, reason: 'none' };
 
-  const lastSeen = parseInt(localStorage.getItem(LAST_SEEN_KEY) || '0');
+  const lastSeen = Number.parseInt(localStorage.getItem(LAST_SEEN_KEY) || '0');
   const days = lastSeen ? Math.floor((Date.now() - lastSeen) / ONE_DAY_MS) : 0;
 
   // Offline for 7+ days

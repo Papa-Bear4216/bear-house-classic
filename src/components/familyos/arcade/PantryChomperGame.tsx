@@ -144,7 +144,7 @@ export const PantryChomperGame: React.FC<Props> = ({
   useEffect(() => {
     if (!selectedMemberId) return;
     const hs = localStorage.getItem(`arcade_pantry_hs_${selectedMemberId}`);
-    setHighScore(hs ? parseInt(hs, 10) : 0);
+    setHighScore(hs ? Number.parseInt(hs, 10) : 0);
   }, [selectedMemberId]);
 
   const queueDirection = useCallback((d: Direction) => {

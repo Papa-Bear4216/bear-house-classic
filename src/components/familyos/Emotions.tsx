@@ -231,7 +231,7 @@ const Emotions: React.FC = () => {
             min={1}
             max={10}
             value={intensity}
-            onChange={(e) => setIntensity(parseInt(e.target.value))}
+            onChange={(e) => setIntensity(Number.parseInt(e.target.value))}
             className="w-full accent-rose-500 cursor-pointer h-2 bg-white/10 rounded-lg appearance-none"
           />
         </div>

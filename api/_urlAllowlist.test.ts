@@ -143,6 +143,7 @@ describe('assertAllowedUrl — Home Assistant URLs', () => {
 
   it('strips query, hash, and a trailing dot from a saved base', () => {
     expect(canonicalHaBase('https://ha.example.com./api?x=1#frag')).toBe('https://ha.example.com/api');
+    expect(canonicalHaBase('https://HA.example.com.../api')).toBe('https://ha.example.com/api');
   });
 
   it('refuses redirects when fetching Home Assistant', async () => {

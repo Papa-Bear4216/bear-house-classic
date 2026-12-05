@@ -45,7 +45,7 @@ export async function syncMemberFinance(
   const raw: any[] = [];
   for (const acct of accounts) {
     for (const t of acct.transactions) {
-      const amt = parseFloat(t.amount);
+      const amt = Number.parseFloat(t.amount);
       if (amt >= 0) continue;            // only spending (money out is negative)
       if (t.pending) continue;
       raw.push({

@@ -23,15 +23,31 @@ describe('camera preview lifecycle', () => {
     expect(getVideo).not.toHaveBeenCalled();
   });
 
-  it('releases the stream and reports a preview playback failure', async () => {
+  it('keeps the granted stream if the browser blocks playback', async () => {
     const camera = createCameraPreview();
     const { stream, stop } = fakeStream();
-    const playbackError = new Error('Preview playback failed');
+    const playbackError = new DOMException('Playback requires interaction', 'NotAllowedError');
     const video = { srcObject: null, play: vi.fn().mockRejectedValue(playbackError) };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    await expect(camera.start({ getUserMedia: vi.fn().mockResolvedValue(stream) }, () => video))
-      .rejects.toBe(playbackError);
-    expect(stop).toHaveBeenCalledTimes(1);
+    try {
+      await expect(camera.start({ getUserMedia: vi.fn().mockResolvedValue(stream) }, () => video)).resolves.toBe(true);
+      expect(video.srcObject).toBe(stream);
+      expect(stop).not.toHaveBeenCalled();
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      warn.mockRestore();
+      camera.stop();
+    }
+  });
+
+  it('reports a denied permission without touching the video', async () => {
+    const camera = createCameraPreview();
+    const denied = new DOMException('Camera permission denied', 'NotAllowedError');
+    const getVideo = vi.fn();
+
+    await expect(camera.start({ getUserMedia: vi.fn().mockRejectedValue(denied) }, getVideo)).rejects.toBe(denied);
+    expect(getVideo).not.toHaveBeenCalled();
   });
 
   it('releases the first stream when a newer preview starts', async () => {

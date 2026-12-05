@@ -58,9 +58,12 @@ export function initNativeAuthRedirect(): () => void {
     const access_token = params.get('access_token');
     const refresh_token = params.get('refresh_token');
     if (access_token && refresh_token) {
-      await supabase.auth.setSession({ access_token, refresh_token }).catch(() => {
+      try {
+        const { error } = await supabase.auth.setSession({ access_token, refresh_token });
+        if (error) console.warn('Could not complete the native sign-in.');
+      } catch {
         console.warn('Could not complete the native sign-in.');
-      });
+      }
     }
   }).catch(() => null);
 
