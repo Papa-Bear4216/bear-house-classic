@@ -155,20 +155,29 @@ export function printStatus() {
   }
 }
 
+// CLI entry, extracted so unit tests can cover it in-process: the
+// subprocess CLI tests in api/subscription-bridge.test.ts exercise the
+// behaviour, but V8 coverage (and therefore Sonar's LCOV) only sees the
+// importing process, so the main-guard block below would otherwise read
+// as uncovered. `exit` is injectable so tests can record the code without
+// killing the test process; the real run passes process.exit.
+export function cliEntry(argv, env, exit = process.exit) {
+  if (argv[2] === 'status') {
+    printStatus();
+    return exit(0);
+  }
+  const TOKEN = env.SUBSCRIPTION_BRIDGE_TOKEN || '';
+  if (TOKEN.length < 24) {
+    console.error('Set SUBSCRIPTION_BRIDGE_TOKEN to a random string of 24+ characters.');
+    return exit(1);
+  }
+  const port = Number(env.SUBSCRIPTION_BRIDGE_PORT) || 8791;
+  const server = startBridge(TOKEN, port);
+  console.log(`subscription bridge on 127.0.0.1:${port}`);
+  return server;
+}
+
 // CLI entry only — importing this module (e.g. from a test) must not exit
 // the process or start a server. Behaviour when run directly is unchanged.
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-if (isMain) {
-  if (process.argv[2] === 'status') {
-    printStatus();
-    process.exit(0);
-  }
-  const TOKEN = process.env.SUBSCRIPTION_BRIDGE_TOKEN || '';
-  if (TOKEN.length < 24) {
-    console.error('Set SUBSCRIPTION_BRIDGE_TOKEN to a random string of 24+ characters.');
-    process.exit(1);
-  }
-  const port = Number(process.env.SUBSCRIPTION_BRIDGE_PORT) || 8791;
-  startBridge(TOKEN, port);
-  console.log(`subscription bridge on 127.0.0.1:${port}`);
-}
+if (isMain) cliEntry(process.argv, process.env);

@@ -236,6 +236,54 @@ describe('startBridge HTTP handler', () => {
   });
 });
 
+describe('cliEntry (in-process — covers the main-guard block for LCOV)', () => {
+  it('status prints providers and exits 0 without killing the process', () => {
+    const codes: number[] = [];
+    const logs: string[] = [];
+    const spy = vi.spyOn(console, 'log').mockImplementation((...a: unknown[]) => { logs.push(String(a[0])); });
+    try {
+      bridge.cliEntry(['node', 'subscription-bridge.mjs', 'status'], {}, (c: number) => { codes.push(c); });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(codes).toEqual([0]);
+    expect(logs.join('\n')).toContain('claude');
+  });
+
+  it('exits 1 without a 24+ char token', () => {
+    const codes: number[] = [];
+    const errs: string[] = [];
+    const spy = vi.spyOn(console, 'error').mockImplementation((...a: unknown[]) => { errs.push(String(a[0])); });
+    try {
+      bridge.cliEntry(['node', 'subscription-bridge.mjs'], { SUBSCRIPTION_BRIDGE_TOKEN: '' }, (c: number) => { codes.push(c); });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(codes).toEqual([1]);
+    expect(errs.join('\n')).toMatch(/24\+ characters/);
+  });
+
+  it('starts the bridge on the configured port and logs it', async () => {
+    const token = 's'.repeat(24);
+    const logs: string[] = [];
+    const spy = vi.spyOn(console, 'log').mockImplementation((...a: unknown[]) => { logs.push(String(a[0])); });
+    let server: ReturnType<typeof bridge.startBridge> | undefined;
+    try {
+      server = bridge.cliEntry(
+        ['node', 'subscription-bridge.mjs'],
+        { SUBSCRIPTION_BRIDGE_TOKEN: token, SUBSCRIPTION_BRIDGE_PORT: '18791' },
+      ) as ReturnType<typeof bridge.startBridge>;
+      await new Promise<void>((resolve) => server!.once('listening', resolve));
+      expect(logs.join('\n')).toContain('127.0.0.1:18791');
+      const res = await get(18791, '/status', token);
+      expect(res.status).toBe(200);
+    } finally {
+      spy.mockRestore();
+      if (server) await new Promise<void>((resolve) => server!.close(() => resolve()));
+    }
+  });
+});
+
 describe('CLI entry (subprocess — behaviour, not coverage)', () => {
   const runCli = (args: string[], env: Record<string, string> = {}) =>
     new Promise<{ code: number | null; out: string; err: string }>((resolve) => {

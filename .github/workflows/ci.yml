@@ -55,7 +55,10 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
       - name: SonarCloud scan
         if: steps.sonar-token.outputs.present == 'true'
-        uses: SonarSource/sonarqube-scan-action@v8.5.1
+        # Pinned to the full commit SHA for v8.5.1 (verified via GitHub API:
+        # tag v8.5.1 -> 70bad232163b09d998ea0707ee80c0ec80798c16).
+        # Sonar rule githubactions:S7637 flags a version tag as a vulnerability.
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: https://sonarcloud.io
