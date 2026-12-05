@@ -38,7 +38,7 @@ export const ArcadeHub: React.FC = () => {
     const savedDate = localStorage.getItem(dateKey);
     if (savedDate === today) {
       const savedClaim = localStorage.getItem(claimKey);
-      setPointsClaimedToday(savedClaim ? parseInt(savedClaim, 10) : 0);
+      setPointsClaimedToday(savedClaim ? Number.parseInt(savedClaim, 10) : 0);
     } else {
       localStorage.setItem(dateKey, today);
       localStorage.setItem(claimKey, '0');

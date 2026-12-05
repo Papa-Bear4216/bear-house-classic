@@ -56,7 +56,7 @@ export function detectRecurring(
     if (cadence === 'irregular') continue;
 
     const amounts = items.map((i) => i.amount);
-    const avgAmount = parseFloat((amounts.reduce((s, a) => s + a, 0) / amounts.length).toFixed(2));
+    const avgAmount = Number.parseFloat((amounts.reduce((s, a) => s + a, 0) / amounts.length).toFixed(2));
     const priceIncreased = amounts[amounts.length - 1] > amounts[0] * 1.15;
 
     bills.push({ merchant, avgAmount, cadence, priceIncreased, occurrences: items.length });

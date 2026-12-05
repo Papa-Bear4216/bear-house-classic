@@ -1,4 +1,5 @@
 import { extractJson } from '../../lib/structuredText';
+import { createCameraPreview } from '@/lib/cameraPreview';
 import { randomUnit } from '../../lib/random';
 import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { X, ScanLine, StopCircle, Plus, CheckCircle2, Camera } from 'lucide-react';
@@ -44,7 +45,7 @@ Maximum 4 items per scan. Focus only on what is clearly visible.`;
 const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
+  const [cameraPreview] = useState(createCameraPreview);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const [mode, setMode] = useState<ScanMode>('capture');
@@ -58,28 +59,17 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
   const [cameraFailed, setCameraFailed] = useState(false);
   const [geminiUsage, setGeminiUsage] = useState(() => getGeminiDailyUsage());
   const seenRef = useRef<Set<string>>(new Set());
+  const analyzingFrame = useRef(false);
 
-  useEffect(() => {
-    void startCamera();
-    return () => stopAll();
-  }, []);
-
-  const startCamera = async () => {
+  const startCamera = useCallback(async () => {
     try {
       if (!navigator.mediaDevices?.getUserMedia) {
+        cameraPreview.stop();
         setStatus('Camera not available. Check browser permissions.');
         setCameraFailed(true);
         return;
       }
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
-        audio: false,
-      });
-      streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        videoRef.current.play();
-      }
+      if (!(await cameraPreview.start(navigator.mediaDevices, () => videoRef.current))) return;
       setStatus('Ready');
     } catch (err: unknown) {
       const name = (err as { name?: string })?.name ?? '';
@@ -94,7 +84,7 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
         setStatus(`Camera error: ${(err as Error)?.message ?? 'unknown'}`);
       }
     }
-  };
+  }, [cameraPreview]);
 
   const retryCamera = () => {
     setCameraFailed(false);
@@ -102,10 +92,16 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
     void startCamera();
   };
 
-  const stopAll = () => {
+  const stopAll = useCallback(() => {
     if (intervalRef.current) clearInterval(intervalRef.current);
-    streamRef.current?.getTracks().forEach(t => t.stop());
-  };
+    intervalRef.current = null;
+    cameraPreview.stop();
+  }, [cameraPreview]);
+
+  useEffect(() => {
+    void startCamera();
+    return stopAll;
+  }, [startCamera, stopAll]);
 
   const captureFrame = useCallback((): string | null => {
     const video = videoRef.current;
@@ -134,16 +130,16 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
   }, [provider]);
 
   const analyzeFrame = useCallback(async () => {
-    if (analyzing) return;
-    const base64 = captureFrame();
-    if (!base64) { setStatus('Camera not ready — try again.'); return; }
-    setAnalyzing(true);
-    setStatus('Analyzing…');
-    const result = await callVision(base64);
-    setAnalyzing(false);
-    if (provider === 'gemini') setGeminiUsage(getGeminiDailyUsage());
-    if (!result.ok) { setStatus(`Error: ${result.text}`); return; }
+    if (analyzingFrame.current) return;
+    analyzingFrame.current = true;
     try {
+      const base64 = captureFrame();
+      if (!base64) { setStatus('Camera not ready — try again.'); return; }
+      setAnalyzing(true);
+      setStatus('Analyzing…');
+      const result = await callVision(base64);
+      if (provider === 'gemini') setGeminiUsage(getGeminiDailyUsage());
+      if (!result.ok) { setStatus(`Error: ${result.text}`); return; }
       // Strip markdown fences Gemini sometimes adds
       const body = result.text.replace(/^```(?:json)?\s*/i, '').trimEnd();
       const raw = body.endsWith('```') ? body.slice(0, -3).trim() : body.trim();
@@ -175,9 +171,12 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
         setStatus(mode === 'live' ? 'Already tracking those — keep moving…' : 'Already tracking those.');
       }
     } catch {
-      setStatus('Scanning…');
+      setStatus('Scan failed. Try again.');
+    } finally {
+      analyzingFrame.current = false;
+      setAnalyzing(false);
     }
-  }, [analyzing, captureFrame, callVision, mode, provider]);
+  }, [captureFrame, callVision, mode, provider]);
 
   const toggleLiveScan = () => {
     if (scanning) {
@@ -187,8 +186,8 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
     } else {
       setScanning(true);
       setStatus('Scanning…');
-      analyzeFrame();
-      intervalRef.current = setInterval(analyzeFrame, 10000);
+      void analyzeFrame();
+      intervalRef.current = setInterval(() => { void analyzeFrame(); }, 10000);
     }
   };
 

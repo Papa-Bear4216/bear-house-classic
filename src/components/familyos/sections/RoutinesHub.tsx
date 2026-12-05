@@ -127,10 +127,7 @@ export const RoutinesHub: React.FC = () => {
     );
   }, [householdMembers, selectedMemberId, defaultMember]);
 
-  const memberStreak: MemberStreak = useMemo(
-    () => (runs !== undefined ? getMemberStreak(selectedMember.id, selectedMember.name) : getMemberStreak(selectedMember.id, selectedMember.name)),
-    [selectedMember.id, selectedMember.name, runs],
-  );
+  const memberStreak: MemberStreak = getMemberStreak(selectedMember.id, selectedMember.name);
 
   // Active routine runner state
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
@@ -519,7 +516,7 @@ export const RoutinesHub: React.FC = () => {
                     </div>
                   </div>
 
-                  {step.durationMinutes && (
+                  {Boolean(step.durationMinutes) && (
                     <div className="flex items-center gap-1 text-xs text-slate-400 bg-white/5 border border-white/5 px-2.5 py-1 rounded-lg shrink-0">
                       <Clock className="w-3 h-3" />
                       <span>{step.durationMinutes}m</span>
@@ -734,7 +731,7 @@ export const RoutinesHub: React.FC = () => {
                 <Input
                   type="number"
                   value={newXp}
-                  onChange={(e) => setNewXp(parseInt(e.target.value) || 25)}
+                  onChange={(e) => setNewXp(Number.parseInt(e.target.value) || 25)}
                   className="bg-slate-950 border-slate-800 text-white mt-1 text-sm font-mono"
                 />
               </div>
@@ -783,7 +780,7 @@ export const RoutinesHub: React.FC = () => {
                       value={step.durationMinutes}
                       onChange={(e) => {
                         const updated = [...newSteps];
-                        updated[idx].durationMinutes = parseInt(e.target.value) || 5;
+                        updated[idx].durationMinutes = Number.parseInt(e.target.value) || 5;
                         setNewSteps(updated);
                       }}
                       className="bg-slate-950 border-slate-800 text-white text-xs h-8 w-16 font-mono text-center"

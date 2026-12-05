@@ -572,7 +572,10 @@ const MealPlanner: React.FC = () => {
                               onClick={() => {
                                 if (isExpanded) { setExpanded(null); return; }
                                 if (hasStoredRecipe && !suggestions[key]) { setExpanded(key); return; }
-                                handleSuggest(day, meal);
+                                void handleSuggest(day, meal).catch(() => {
+                                  setSuggestError(prev => ({ ...prev, [key]: 'Recipe suggestion failed' }));
+                                  setLoading(current => current === key ? null : current);
+                                });
                               }}
                               disabled={isLoadingThis}
                               title={hasStoredRecipe ? `View recipe for ${meal.toLowerCase()}` : `Suggest ${meal.toLowerCase()} for ${dayPlan.cook}`}

@@ -366,7 +366,7 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
 
   const addZone = () => {
     if (!newZone.name) return;
-    const days = newZone.days.split(',').map((d) => parseInt(d.trim())).filter((d) => !Number.isNaN(Number(d)));
+    const days = newZone.days.split(',').map((d) => Number.parseInt(d.trim())).filter((d) => !Number.isNaN(Number(d)));
     setZones([...zones, { id: uid(), ...newZone, days }]);
     setNewZone({ name: '', startHour: 18, endHour: 21, days: '1,2,3,4,5' });
   };
@@ -492,11 +492,11 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
               {isAdmin && <GoogleHomeCard />}
 
               {/* AI toggle — big and obvious */}
-              <label htmlFor={formFieldId + '-div-div-classname-text-1'} className={`flex items-center justify-between rounded-xl border px-5 py-4 cursor-pointer transition ${settings.aiEnabled ? 'border-indigo-500/50 bg-indigo-950/30' : 'border-slate-700 bg-slate-900'}`}>
-                <div>
-                  <div className="text-white font-medium">AI Features</div>
-                  <div className="text-xs text-slate-400 mt-0.5">{settings.aiEnabled ? 'On — Claude is active' : 'Off — no AI calls'}</div>
-                </div>
+              <label htmlFor={formFieldId + '-div-div-classname-text-1'} aria-label="AI Features" className={`flex items-center justify-between rounded-xl border px-5 py-4 cursor-pointer transition ${settings.aiEnabled ? 'border-indigo-500/50 bg-indigo-950/30' : 'border-slate-700 bg-slate-900'}`}>
+                <span>
+                  <span className="block text-white font-medium">AI Features</span>
+                  <span className="block text-xs text-slate-400 mt-0.5">{settings.aiEnabled ? 'On — Claude is active' : 'Off — no AI calls'}</span>
+                </span>
                 <div className={`w-12 h-6 rounded-full relative transition-colors ${settings.aiEnabled ? 'bg-indigo-600' : 'bg-slate-700'}`}>
                   <div className={`absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all ${settings.aiEnabled ? 'left-7' : 'left-1'}`} />
                   <input id={formFieldId + '-div-div-classname-text-1'} type="checkbox" checked={settings.aiEnabled} onChange={(e) => setSettings({ ...settings, aiEnabled: e.target.checked })} className="sr-only" />
@@ -544,13 +544,13 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
                 <div className="bg-slate-900 border border-slate-700 rounded-xl px-4 py-3">
                   <label htmlFor={formFieldId + '-overdue-after-days-3'} className="text-xs text-slate-400 block mb-2">Overdue after (days)</label>
                   <input id={formFieldId + '-overdue-after-days-3'} type="number" value={settings.overdueThreshold}
-                    onChange={(e) => setSettings({ ...settings, overdueThreshold: parseInt(e.target.value) || 3 })}
+                    onChange={(e) => setSettings({ ...settings, overdueThreshold: Number.parseInt(e.target.value) || 3 })}
                     className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white text-lg font-bold text-center" />
                 </div>
                 <div className="bg-slate-900 border border-slate-700 rounded-xl px-4 py-3">
                   <label htmlFor={formFieldId + '-reminder-before-event-min-4'} className="text-xs text-slate-400 block mb-2">Reminder before event (min)</label>
                   <input id={formFieldId + '-reminder-before-event-min-4'} type="number" value={settings.preActivityReminder}
-                    onChange={(e) => setSettings({ ...settings, preActivityReminder: parseInt(e.target.value) || 30 })}
+                    onChange={(e) => setSettings({ ...settings, preActivityReminder: Number.parseInt(e.target.value) || 30 })}
                     className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white text-lg font-bold text-center" />
                 </div>
               </div>
@@ -582,7 +582,7 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
                       {(['startHour', 'endHour'] as const).map((f) => (
                         <input key={f} type="number" placeholder={f === 'startHour' ? 'Start hr' : 'End hr'}
                           value={newZone[f]}
-                          onChange={(e) => setNewZone({ ...newZone, [f]: parseInt(e.target.value) || 0 })}
+                          onChange={(e) => setNewZone({ ...newZone, [f]: Number.parseInt(e.target.value) || 0 })}
                           className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm" />
                       ))}
                       <input placeholder="Days (0-6)" value={newZone.days}

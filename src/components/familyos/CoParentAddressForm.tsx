@@ -1,5 +1,5 @@
 // src/components/familyos/CoParentAddressForm.tsx
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId } from 'react';
 import { MapPin, Lock, Check, Loader } from 'lucide-react';
 import { authedFetch } from '@/lib/householdAuth';
 import { apiUrl } from '@/lib/api';
@@ -41,6 +41,7 @@ export function CoParentAddressForm({ isCoparent, onSaved }: { isCoparent: boole
   const [zip, setZip] = useState('');
   const [phone, setPhone] = useState('');
   const [confidential, setConfidential] = useState(false);
+  const confidentialityId = useId();
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
@@ -113,11 +114,11 @@ export function CoParentAddressForm({ isCoparent, onSaved }: { isCoparent: boole
       </div>
       <input className={inputCls} placeholder="Contact phone" value={phone} onChange={(e) => setPhone(e.target.value)} disabled={saving} maxLength={20} />
 
-      <label className="flex items-start gap-2 text-xs text-slate-300 cursor-pointer">
-        <input type="checkbox" checked={confidential} onChange={(e) => setConfidential(e.target.checked)} disabled={saving} className="mt-0.5" />
+      <label htmlFor={confidentialityId} aria-label="Keep my address confidential" className="flex items-start gap-2 text-xs text-slate-300 cursor-pointer">
+        <input id={confidentialityId} aria-describedby={confidentialityId + '-hint'} type="checkbox" checked={confidential} onChange={(e) => setConfidential(e.target.checked)} disabled={saving} className="mt-0.5" />
         <span>
-          <span className="flex items-center gap-1"><Lock className="w-3 h-3" /> Keep my address confidential</span>
-          <span className="text-slate-500">
+          <span className="flex items-center gap-1"><Lock className="w-3 h-3" aria-hidden="true" /> Keep my address confidential</span>
+          <span id={confidentialityId + '-hint'} className="text-slate-500">
             Use this if a protective order or similar requires it. The other parent will not see your address or phone. Address fields become optional.
           </span>
         </span>

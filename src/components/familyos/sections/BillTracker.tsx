@@ -59,7 +59,7 @@ const BillTracker: React.FC = () => {
     const bill: Bill = {
       id: uid(),
       name: name.trim(),
-      amount: parseFloat(amount),
+      amount: Number.parseFloat(amount),
       dueDate: parseDateInput(dueDate),
       paid: false,
       recurring,

@@ -173,7 +173,7 @@ export const AdhdFocusHero: React.FC<AdhdFocusHeroProps> = ({
               >
                 {currentTask.priority || 'Normal'}
               </span>
-              {currentTask.estimatedMinutes && (
+              {Boolean(currentTask.estimatedMinutes) && (
                 <span className="text-[11px] text-slate-300 bg-white/5 px-2 py-0.5 rounded-md border border-white/10">
                   ⏱️ ~{currentTask.estimatedMinutes} min
                 </span>

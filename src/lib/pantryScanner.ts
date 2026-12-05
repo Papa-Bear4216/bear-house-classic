@@ -87,7 +87,7 @@ export function parseVisionPantryItems(rawText: string): ScannedPantryItem[] {
         : 'other';
 
       const rawQty = (item as { quantity?: unknown }).quantity;
-      const qtyNum = typeof rawQty === 'number' ? rawQty : parseFloat(String(rawQty ?? ''));
+      const qtyNum = typeof rawQty === 'number' ? rawQty : Number.parseFloat(String(rawQty ?? ''));
       const quantity = Number.isNaN(Number(qtyNum)) || qtyNum <= 0 ? 1 : Math.min(9999, Math.round(qtyNum * 10) / 10);
 
       const rawUnit = (item as { unit?: unknown }).unit;

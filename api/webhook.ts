@@ -32,7 +32,7 @@ const NFC_TAG_DEFAULTS: Record<string, string> = {
 function buildItem(type: ItemType, body: Record<string, any>) {
   const base = { id: uid(), createdAt: Date.now(), source: body.source || 'webhook' };
   if (type === 'task' || type === 'reminder') return { ...base, text: body.text || 'Untitled', person: body.person || 'General', priority: body.priority || 'Medium', category: body.category || 'General', dueEstimate: body.dueEstimate || 'No Deadline', dueDate: body.dueDate ? new Date(body.dueDate).getTime() : null, completed: false };
-  if (type === 'bill') return { ...base, name: body.name || body.text || 'Untitled bill', amount: parseFloat(body.amount) || 0, dueDate: body.dueDate ? new Date(body.dueDate).getTime() : null, paid: false, recurring: body.recurring === 'true' };
+  if (type === 'bill') return { ...base, name: body.name || body.text || 'Untitled bill', amount: Number.parseFloat(body.amount) || 0, dueDate: body.dueDate ? new Date(body.dueDate).getTime() : null, paid: false, recurring: body.recurring === 'true' };
   if (type === 'shopping') return { ...base, name: body.name || body.text || 'Untitled item', category: body.category || 'General', assignedTo: body.assignedTo || 'General', quantity: body.quantity || '1', completed: false };
   if (type === 'appointment') return { ...base, person: body.person || 'General', type: body.type_ || 'General', doctor: body.doctor || '', date: body.date ? new Date(body.date).getTime() : null, notes: body.notes || '' };
   return base;

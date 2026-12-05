@@ -148,11 +148,11 @@ export function formatLocalDateKey(date: Date): string {
 
 export function parseDateToDays(dateStr: string): number {
   if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
-    return NaN;
+    return Number.NaN;
   }
   const [y, m, d] = dateStr.split('-').map(Number);
   if (Number.isNaN(Number(y)) || Number.isNaN(Number(m)) || Number.isNaN(Number(d)) || m < 1 || m > 12 || d < 1 || d > 31) {
-    return NaN;
+    return Number.NaN;
   }
   return Math.floor(Date.UTC(y, m - 1, d) / (1000 * 60 * 60 * 24));
 }

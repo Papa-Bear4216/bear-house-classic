@@ -30,7 +30,7 @@ export default function MobileActionWheel({ suggestion, isChild, onNav }: Mobile
   const [selectedIndex, setSelectedIndex] = useState(recommendedIndex);
   const [open, setOpen] = useState(false);
   const lastWheelAt = useRef(0);
-  const dialRef = useRef<HTMLDivElement>(null);
+  const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const selected = actions[selectedIndex];
 
   const selectFromPointer = (event: PointerEvent<HTMLDivElement>) => {
@@ -39,15 +39,17 @@ export default function MobileActionWheel({ suggestion, isChild, onNav }: Mobile
     setSelectedIndex((Math.round((angle + Math.PI / 2) / (Math.PI / 2)) + 4) % 4);
   };
 
-  const onDialKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+  const onOptionKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     if (['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'].includes(event.key)) {
       event.preventDefault();
-      setSelectedIndex((index) => (index + (event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? 3 : 1)) % 4);
+      const offset = event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 1;
+      const nextIndex = (index + offset + actions.length) % actions.length;
+      setSelectedIndex(nextIndex);
+      optionRefs.current[nextIndex]?.focus();
     } else if (event.key === 'Enter' || event.key === ' ') {
-      if (event.target !== event.currentTarget) return;
       event.preventDefault();
       setOpen(false);
-      onNav(selected.id);
+      onNav(actions[index].id);
     }
   };
 
@@ -61,12 +63,9 @@ export default function MobileActionWheel({ suggestion, isChild, onNav }: Mobile
         <DialogTitle>What feels right next?</DialogTitle>
         <DialogDescription>Spin the wheel, swipe around it, or use arrow keys. Your suggested choice is highlighted.</DialogDescription>
         <div
-          ref={dialRef}
           className="fo-wheel-dial"
           role="group"
           aria-label="Action wheel, use arrow keys to change selection and Enter to open it"
-          tabIndex={0}
-          onKeyDown={onDialKeyDown}
           onPointerDown={(event) => {
             if (event.target instanceof Element && event.target.closest('button')) return;
             event.currentTarget.setPointerCapture(event.pointerId);
@@ -81,7 +80,7 @@ export default function MobileActionWheel({ suggestion, isChild, onNav }: Mobile
         >
           <div className="fo-wheel-ring" aria-hidden="true" />
           {actions.map(({ id, label, icon: Icon }, index) => (
-            <button key={id} type="button" onClick={() => setSelectedIndex(index)} className={`fo-wheel-option fo-wheel-option-${index} ${selectedIndex === index ? 'fo-wheel-option-selected' : ''}`} aria-pressed={selectedIndex === index} aria-label={`${label}${index === recommendedIndex ? ', suggested' : ''}`}>
+            <button key={id} ref={(button) => { optionRefs.current[index] = button; }} type="button" tabIndex={selectedIndex === index ? 0 : -1} onClick={() => setSelectedIndex(index)} onKeyDown={(event) => onOptionKeyDown(event, index)} className={`fo-wheel-option fo-wheel-option-${index} ${selectedIndex === index ? 'fo-wheel-option-selected' : ''}`} aria-pressed={selectedIndex === index} aria-label={`${label}${index === recommendedIndex ? ', suggested' : ''}`}>
               <Icon className="w-6 h-6" aria-hidden="true" /><span>{label}</span>
             </button>
           ))}

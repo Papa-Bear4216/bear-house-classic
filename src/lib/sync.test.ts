@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { pullFromCloud, pushToCloud, isWriteQueued, getOfflineSyncStatus, retryOfflineWrites, clearLocalHouseholdCache } from './sync';
+import { pullFromCloud, pushToCloud, isWriteQueued, getOfflineSyncStatus, retryOfflineWrites, clearLocalHouseholdCache, subscribeToRealtime } from './sync';
+
+const realtime = vi.hoisted(() => ({
+  on: vi.fn(),
+  removeChannel: vi.fn(),
+}));
 
 // pullFromCloud goes through the Supabase JS client, not fetch — stub the
 // client's query chain so pushToCloud has a currentHouseholdId to work with
@@ -11,8 +16,8 @@ vi.mock('@supabase/supabase-js', () => ({
         eq: () => Promise.resolve({ data: [], error: null }),
       }),
     }),
-    channel: () => ({ on: () => ({ subscribe: () => ({}) }) }),
-    removeChannel: () => {},
+    channel: () => ({ on: realtime.on }),
+    removeChannel: realtime.removeChannel,
     auth: {
       getSession: () => Promise.resolve({ data: { session: { access_token: 'test-access-token' } } }),
     },
@@ -34,6 +39,24 @@ vi.stubGlobal('localStorage', {
   removeItem: (k: string) => { store.delete(k); },
   key: (i: number) => [...store.keys()][i] ?? null,
   get length() { return store.size; },
+});
+
+describe('realtime cleanup', () => {
+  it('ignores a late update after the household subscription is disposed', () => {
+    const channel = {};
+    realtime.on.mockReturnValue({ subscribe: () => channel });
+    realtime.removeChannel.mockResolvedValue('ok');
+    const key = 'late-realtime-test';
+    store.delete(key);
+
+    const dispose = subscribeToRealtime('previous-household');
+    const handleUpdate = realtime.on.mock.lastCall![2];
+    dispose();
+    handleUpdate({ new: { key, value: ['late value'] } });
+
+    expect(realtime.removeChannel).toHaveBeenCalledWith(channel);
+    expect(store.has(key)).toBe(false);
+  });
 });
 
 describe('pushToCloud write serialization', () => {

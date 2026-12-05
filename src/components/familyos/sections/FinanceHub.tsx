@@ -242,7 +242,7 @@ const SimpleFinPanel: React.FC<{ currentUser: any; onSync: (t: Expense[], b: any
       const d = await r.json(); if (d.accounts) setAccounts(d.accounts);
     } catch {}
   }, []);
-  useEffect(() => { loadAccounts(); }, [loadAccounts]);
+  useEffect(() => { void loadAccounts(); }, [loadAccounts]);
 
   const connect = async (setupToken: string): Promise<boolean> => {
     setConnecting(true);
@@ -251,7 +251,7 @@ const SimpleFinPanel: React.FC<{ currentUser: any; onSync: (t: Expense[], b: any
       const d = await r.json();
       // institutions are resolved lazily (see api/finance.ts) — never populated
       // on the connect response itself, so don't try to name them here.
-      if (d.ok) { flash('✓ Connected — loading account details…'); loadAccounts(); return true; }
+      if (d.ok) { flash('✓ Connected — loading account details…'); void loadAccounts(); return true; }
       flash(d.error || 'Connect failed', 'err');
       return false;
     } catch (e: any) { flash(e.message, 'err'); return false; } finally { setConnecting(false); }
@@ -346,7 +346,7 @@ const ExpensesTab: React.FC<ExpensesTabProps> = ({ viewMode, currentUser, financ
   const add = () => {
     if (!amount) return;
     persistShared([{
-      id: uid(), amount: parseFloat(amount), category, paidBy,
+      id: uid(), amount: Number.parseFloat(amount), category, paidBy,
       owner: currentUser?.id, date, notes, createdAt: Date.now(), source: 'manual',
     }, ...sharedExpenses]);
     setAmount(''); setNotes(''); setPaidBy(currentUser?.name || expensePayers[0]); setShowForm(false);
@@ -644,7 +644,7 @@ const BudgetTab: React.FC<BudgetTabProps> = ({ viewMode, currentUser, expenses }
     if (!suggestion) return;
     let next = cats;
     for (const c of BUDGET_CATEGORIES) {
-      const amt = parseFloat(suggestionEdits[c] ?? '0');
+      const amt = Number.parseFloat(suggestionEdits[c] ?? '0');
       if (!amt || amt <= 0) continue;
       const existing = next.find(x => x.name === c && x.month === month);
       next = existing
@@ -663,9 +663,9 @@ const BudgetTab: React.FC<BudgetTabProps> = ({ viewMode, currentUser, expenses }
     if (!budgeted) return;
     const existing = cats.find(c => c.name === name && c.month === month);
     if (existing) {
-      save(cats.map(c => c.id === existing.id ? { ...c, budgeted: parseFloat(budgeted) } : c));
+      save(cats.map(c => c.id === existing.id ? { ...c, budgeted: Number.parseFloat(budgeted) } : c));
     } else {
-      save([...cats, { id: uid(), name, budgeted: parseFloat(budgeted), month }]);
+      save([...cats, { id: uid(), name, budgeted: Number.parseFloat(budgeted), month }]);
     }
     setBudgeted(''); setShowForm(false);
   };
