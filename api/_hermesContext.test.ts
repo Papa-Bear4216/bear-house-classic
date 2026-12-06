@@ -9,7 +9,7 @@ vi.mock('./_db.js', () => ({
   dbGetHouseholdMemory: (...args: unknown[]) => dbGetHouseholdMemory(...args),
 }));
 
-import { buildHermesContext, formatHermesSnapshot, normalizeSurfaceLine } from './_hermesContext.js';
+import { buildHermesContext, buildCapabilityManifest, formatHermesSnapshot, normalizeSurfaceLine } from './_hermesContext.js';
 
 const base = {
   householdId: 'house-1',
@@ -116,5 +116,37 @@ describe('buildHermesContext', () => {
     const b = await buildHermesContext({ ...base, surface: 'bento-copilot' });
     const normalizeSurfaceLine = (system: string) => system.replace(/You are speaking through: [^\n]+\./, 'You are speaking through: SURFACE.');
     expect(normalizeSurfaceLine(a.system)).toBe(normalizeSurfaceLine(b.system));
+  });
+
+  it('reports no action tools in the capability manifest when the tool list is empty', () => {
+    expect(buildCapabilityManifest([])).toBe(
+      '═══ YOUR CAPABILITIES ═══\nYou have no action tools on this surface. You may answer using only the context above and must never claim to have performed an action.',
+    );
+  });
+
+  it('sorts upcoming appointments by date and lists open promises in a server snapshot', () => {
+    const snapshot = formatHermesSnapshot({
+      appointments: [
+        { date: '2099-10-22', person: 'Dad', title: 'Dentist' },
+        { date: '2099-10-20', person: 'Mum', title: 'School pickup' },
+      ],
+      promises: [
+        { person: 'Dad', text: 'Fix the fence' },
+        { person: 'Mum', text: 'Call the vet', completed: true },
+      ],
+    }, new Date('2026-10-21T12:00:00Z'));
+    const apptLine = snapshot.split('\n').find((line) => line.startsWith('APPOINTMENTS'));
+    expect(apptLine).toBe('APPOINTMENTS (2 upcoming shown): Mum: School pickup | Dad: Dentist');
+    const promiseLine = snapshot.split('\n').find((line) => line.startsWith('OPEN PROMISES'));
+    expect(promiseLine).toBe('OPEN PROMISES (1 total, showing 1): Dad: "Fix the fence"');
+  });
+
+  it('loads members, memory, and the server snapshot when no client snapshot is supplied', async () => {
+    const context = await buildHermesContext({ ...base, clientSnapshot: undefined });
+    expect(context.system).toContain('Lucy (pet)');
+    expect(context.system).toContain('Lucy prefers her blue leash.');
+    expect(context.memoryCount).toBe(1);
+    // No client snapshot → the server snapshot was loaded from the DB.
+    expect(dbGet).toHaveBeenCalledTimes(4);
   });
 });

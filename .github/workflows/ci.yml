@@ -13,6 +13,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Full history: the Sonar scanner needs it to compute new code
+          # on PRs (changed lines / blame). Shallow clones break that.
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -29,3 +33,32 @@ jobs:
       - run: npm run lint
       - run: npm run check:api
       - run: npm run build
+      # SonarCloud scan of the REAL project (Papa-Bear4216_bear-house-classic)
+      # with the LCOV generated above. SonarCloud Automatic Analysis writes
+      # PRs to a second, duplicate project (…_classic2) with 0% coverage
+      # because it never runs tests and never sees LCOV — see
+      # docs/sonar-binding-fix.md. Only a CI scanner run with LCOV can
+      # produce a real PR new-code coverage number for this project.
+      # Skips (CI stays green) until SONAR_TOKEN is set as a repo secret;
+      # create it at https://sonarcloud.io/account/security and add it at
+      # https://github.com/Papa-Bear4216/bear-house-classic/settings/secrets/actions
+      - name: Check Sonar token
+        id: sonar-token
+        run: |
+          if [ -n "$SONAR_TOKEN" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "SONAR_TOKEN secret not set — skipping SonarCloud scan of Papa-Bear4216_bear-house-classic (see docs/sonar-binding-fix.md)"
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      - name: SonarCloud scan
+        if: steps.sonar-token.outputs.present == 'true'
+        # Pinned to the full commit SHA for v8.5.1 (verified via GitHub API:
+        # tag v8.5.1 -> 70bad232163b09d998ea0707ee80c0ec80798c16).
+        # Sonar rule githubactions:S7637 flags a version tag as a vulnerability.
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: https://sonarcloud.io

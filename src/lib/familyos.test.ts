@@ -1,8 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 vi.mock('./householdAuth', () => ({ authedFetch: vi.fn(), getAccessToken: vi.fn() }));
 
-import { voiceTriggersAdd, resolveClaim, RewardRedemption } from './familyos';
+import { voiceTriggersAdd, resolveClaim, RewardRedemption, callGeminiVision, tryParseJSON, getGeminiDailyUsage } from './familyos';
 import { authedFetch, getAccessToken } from './householdAuth';
 
 beforeEach(() => {
@@ -75,5 +75,108 @@ describe('resolveClaim', () => {
     const result = resolveClaim([pendingEntry], { m1: 100 }, 'nonexistent', 'approved', 'Parent');
     expect(result.redemptions).toEqual([pendingEntry]);
     expect(result.balance).toEqual({ m1: 100 });
+  });
+});
+
+describe('getGeminiDailyUsage', () => {
+  const store = new Map<string, string>();
+  const todayPT = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date());
+
+  beforeEach(() => {
+    store.clear();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => { store.set(k, v); },
+      removeItem: (k: string) => { store.delete(k); },
+    });
+  });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('starts at zero, returns the stored count for today, and resets on a stale date', () => {
+    expect(getGeminiDailyUsage()).toMatchObject({ count: 0, limit: 1500 });
+    store.set('gemini_daily_count', JSON.stringify({ date: todayPT, count: 42 }));
+    expect(getGeminiDailyUsage()).toMatchObject({ count: 42, limit: 1500 });
+    store.set('gemini_daily_count', JSON.stringify({ date: '2000-01-01', count: 42 }));
+    expect(getGeminiDailyUsage()).toMatchObject({ count: 0 });
+  });
+
+  it('starts at zero on corrupt stored data', () => {
+    store.set('gemini_daily_count', '{broken');
+    expect(getGeminiDailyUsage()).toMatchObject({ count: 0, limit: 1500 });
+  });
+});
+
+describe('callGeminiVision', () => {
+  const store = new Map<string, string>();
+  const todayPT = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date());
+  const fetchMock = vi.fn<typeof fetch>();
+
+  beforeEach(() => {
+    store.clear();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => { store.set(k, v); },
+      removeItem: (k: string) => { store.delete(k); },
+    });
+    fetchMock.mockReset();
+    vi.stubGlobal('fetch', fetchMock);
+  });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('refuses without calling the server once the daily limit is reached', async () => {
+    store.set('gemini_daily_count', JSON.stringify({ date: todayPT, count: 1500 }));
+    await expect(callGeminiVision('base64', 'image/jpeg', 'What is this?'))
+      .resolves.toEqual({
+        ok: false,
+        text: 'Gemini daily limit reached (1500 requests). Resets at midnight PT, or switch to Claude.',
+      });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('returns the vision text and increments the daily count', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ text: 'Eggs, milk, bread' }));
+    await expect(callGeminiVision('base64', 'image/jpeg', 'List the groceries'))
+      .resolves.toEqual({ ok: true, text: 'Eggs, milk, bread' });
+    expect(JSON.parse(store.get('gemini_daily_count')!)).toEqual({ date: todayPT, count: 1 });
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(String(url)).toContain('/api/vision');
+    expect(options).toMatchObject({
+      method: 'POST',
+      headers: { Authorization: 'Bearer test-token' },
+    });
+    expect(JSON.parse(String(options?.body))).toMatchObject({ mediaType: 'image/jpeg', provider: 'gemini' });
+  });
+
+  it('reports a rate limit and still counts the attempt', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ error: 'Slow down' }, { status: 429 }));
+    await expect(callGeminiVision('base64', 'image/jpeg', 'What is this?'))
+      .resolves.toEqual({ ok: false, text: 'Rate limit hit. Slow down (or switch to Claude).' });
+    expect(JSON.parse(store.get('gemini_daily_count')!).count).toBe(1);
+  });
+
+  it('reports other server errors with the status', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ error: 'Bad image' }, { status: 500 }));
+    await expect(callGeminiVision('base64', 'image/jpeg', 'What is this?'))
+      .resolves.toEqual({ ok: false, text: 'Gemini 500: Bad image' });
+  });
+
+  it('reports a network failure', async () => {
+    fetchMock.mockRejectedValueOnce(new Error('offline'));
+    await expect(callGeminiVision('base64', 'image/jpeg', 'What is this?'))
+      .resolves.toEqual({ ok: false, text: 'offline' });
+  });
+});
+
+describe('tryParseJSON', () => {
+  it('extracts JSON embedded in surrounding text', () => {
+    expect(tryParseJSON('Here you go: {"a":1} done', null)).toEqual({ a: 1 });
+    // Object-only by design: a bare array is not extracted.
+    expect(tryParseJSON('[1, 2]', null)).toBeNull();
+  });
+
+  it('returns the fallback when there is no JSON or it is malformed', () => {
+    expect(tryParseJSON('no json here', { fallback: true })).toEqual({ fallback: true });
+    expect(tryParseJSON('{"a":}', 'fallback')).toBe('fallback');
+    expect(tryParseJSON('', 42)).toBe(42);
   });
 });

@@ -99,7 +99,7 @@ const WelcomeBackModal: React.FC<Props> = ({ days, reason, miles, onClose }) => 
             <div className="text-white font-bold">Welcome back, Michael</div>
             <div className="text-xs text-violet-300 flex items-center gap-1.5 mt-0.5">
               {reason === 'location'
-                ? <><MapPin className="w-3 h-3" /> Away {days} days · {miles} miles from home</>
+                ? <><MapPin className="w-3 h-3" /> Away {days} day{days !== 1 ? 's' : ''} · {miles} miles from home</>
                 : <><Home className="w-3 h-3" /> Away {days} day{days !== 1 ? 's' : ''}</>
               }
             </div>

@@ -54,6 +54,43 @@ describe('Hermes client prompt', () => {
     expect(prompt).not.toContain('Tea ×');
   });
 
+  it('lists upcoming appointments sorted by date and drops past ones', () => {
+    data.set('familyos_appointments', JSON.stringify([
+      { person: 'Robin', title: 'Dentist', date: '2999-01-02' },
+      { person: 'Robin', title: 'Vet', date: '2999-01-01' },
+      { person: 'Robin', title: 'Old visit', date: '2000-01-01' },
+    ]));
+    const prompt = buildSystemPrompt(family, 'Robin', 'admin');
+    expect(prompt).toContain('APPOINTMENTS (2 upcoming shown)');
+    expect(prompt.indexOf('Vet')).toBeLessThan(prompt.indexOf('Dentist'));
+    expect(prompt).not.toContain('Old visit');
+  });
+
+  it('summarizes emotions, low pantry, medications, and open homework', () => {
+    data.set(KEYS.emotions, JSON.stringify([{ person: 'Robin', emotion: 'happy', intensity: 5 }]));
+    data.set('familyos_pantry', JSON.stringify([
+      { id: 'p1', name: 'Eggs', quantity: 1, unit: 'doz' },
+      { id: 'p2', name: 'Flour', quantity: 5, unit: 'bag' },
+    ]));
+    data.set('familyos_medications', JSON.stringify([
+      { person: 'Robin', name: 'Vitamin D', nextRefill: '2026-12-01' },
+      { person: 'Abriana', name: 'Allergy med' },
+    ]));
+    data.set('familyos_homework', JSON.stringify([
+      { kid: 'Abriana', subject: 'Math', task: 'Worksheet 4', dueDate: '2026-12-10', status: 'open' },
+      { kid: 'Abriana', subject: 'Done', task: 'Done task', status: 'done' },
+    ]));
+
+    const prompt = buildSystemPrompt(family, 'Robin', 'admin');
+    expect(prompt).toContain('Robin felt happy (5/5)');
+    expect(prompt).toContain('PANTRY LOW/OUT (1): Eggs (1doz)');
+    expect(prompt).not.toContain('Flour');
+    expect(prompt).toContain('Robin: Vitamin D (refill 2026-12-01)');
+    expect(prompt).toContain('Abriana: Allergy med');
+    expect(prompt).toContain('Abriana: Math - Worksheet 4 (due 2026-12-10)');
+    expect(prompt).not.toContain('Done task');
+  });
+
   it('forwards live data while removing identity, instructions, and cached memory', () => {
     const snapshot = extractClientSnapshot([
       'Persona fixture', 'LIVE DATA', '', 'SHOPPING: Oats', '', 'MY MEMORY',

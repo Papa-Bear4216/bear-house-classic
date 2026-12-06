@@ -458,7 +458,7 @@ The current user is a child member of the family. Keep answers age-appropriate, 
         if (droppedActions > 0) {
           await dbLogHermesRepair(householdId, {
             surface: surface || 'api', issueType: 'tool_degraded',
-            detail: `${droppedActions} tool action${droppedActions === 1 ? '' : 's'} were rejected or truncated by validation.`,
+            detail: `${droppedActions} tool action${droppedActions === 1 ? '' : 's'} ${droppedActions === 1 ? 'was' : 'were'} rejected or truncated by validation.`,
             actionTaken: 'Returned a text explanation instead of reporting rejected actions as successful',
             success: false,
           });
@@ -521,7 +521,7 @@ The current user is a child member of the family. Keep answers age-appropriate, 
       if (droppedActions > 0) {
         await dbLogHermesRepair(householdId, {
           surface: surface || 'api', issueType: 'tool_degraded',
-          detail: `${droppedActions} Gemini tool action${droppedActions === 1 ? '' : 's'} were rejected or truncated by validation.`,
+          detail: `${droppedActions} Gemini tool action${droppedActions === 1 ? '' : 's'} ${droppedActions === 1 ? 'was' : 'were'} rejected or truncated by validation.`,
           actionTaken: 'Returned a text explanation instead of reporting rejected actions as successful',
           success: false,
         });

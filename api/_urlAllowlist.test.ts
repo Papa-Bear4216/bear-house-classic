@@ -195,4 +195,40 @@ describe('assertAllowedUrl — private IP literals when literals are allowed', (
     expectDenied('https://[fec0::1]/', PRIVATE_IP_POLICY);
     expectDenied('https://[2001:0::80ff:fffe]/', PRIVATE_IP_POLICY);
   });
+
+  it('rejects the IPv6 loopback ::1 (the all-zero and ::1 branches)', () => {
+    expectDenied('https://[::1]/', PRIVATE_IP_POLICY);
+    expectDenied('https://[::]/', PRIVATE_IP_POLICY);
+  });
+
+  it('allows a full-form public IPv6 literal with no zero-run to compress', () => {
+    // WHATWG always compresses zero-runs, so this is the only shape that
+    // reaches expandIpv6's single-half (no "::") path.
+    expect(assertAllowedUrl('https://[1:2:3:4:5:6:7:8]/', PRIVATE_IP_POLICY).hostname).toBe('[1:2:3:4:5:6:7:8]');
+  });
+});
+
+describe('assertAllowedUrl — parser-level rejections', () => {
+  it('rejects strings that are not URLs at all', () => {
+    expectDenied('not a url', PRIVATE_IP_POLICY);
+    expectDenied('https://[::ffff:999.1.1.1]/', PRIVATE_IP_POLICY);
+  });
+
+  it('rejects an empty hostname label (double dot)', () => {
+    expectDenied('https://foo..example.com/', PRIVATE_IP_POLICY);
+    expectDenied('https://.example.com/', PRIVATE_IP_POLICY);
+  });
+
+  it('rejects a non-http(s) scheme when the policy allows http', () => {
+    // No exported policy sets httpsOnly: false, so this uses a local one.
+    const httpOkPolicy: UrlAllowPolicy = {
+      httpsOnly: false,
+      allowUserinfo: false,
+      allowedPorts: [80, 443],
+      blockPrivateAndReserved: true,
+    };
+    expectDenied('ftp://example.com/', httpOkPolicy);
+    expect(assertAllowedUrl('http://example.com/', httpOkPolicy).protocol).toBe('http:');
+    expect(assertAllowedUrl('https://example.com/', httpOkPolicy).protocol).toBe('https:');
+  });
 });

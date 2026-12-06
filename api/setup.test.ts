@@ -1,5 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+
+vi.mock('./_coppaConsent.js', () => ({ startConsent: vi.fn(), consumeConsent: vi.fn() }));
+
 import handler from './setup';
+import { startConsent, consumeConsent } from './_coppaConsent.js';
 
 function req(body: unknown, auth = 'Bearer valid-token') {
   return new Request('https://example.com/api/setup', {
@@ -118,5 +122,83 @@ describe('POST /api/setup — updateRole clears a stale device-control grant', (
 
     const patchCall = fetchMock.mock.calls[3];
     expect(JSON.parse(patchCall[1]!.body as string)).toEqual({ role: 'child', can_control_devices: false });
+  });
+});
+
+describe('POST /api/setup — startChildConsent', () => {
+  it('returns the Stripe checkout URL for a superadmin starting parental consent', async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock
+      .mockResolvedValueOnce(jsonRes({ id: 'auth-1', email: 'parent@example.com' })) // getAuthUserId
+      .mockResolvedValueOnce(jsonRes(true)) // rate limit: allowed
+      .mockResolvedValueOnce(jsonRes([{ household_id: 'h1', role: 'superadmin' }])); // caller lookup
+    vi.mocked(startConsent).mockResolvedValue('https://checkout.stripe.test/session-1');
+
+    const res = await handler(req({ action: 'startChildConsent', memberName: 'Kid' }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ url: 'https://checkout.stripe.test/session-1' });
+    expect(startConsent).toHaveBeenCalledWith({
+      authUserId: 'auth-1', householdId: 'h1', childName: 'Kid', origin: 'https://example.com',
+    });
+  });
+
+  it('rejects with 403 when a non-admin tries to start consent', async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock
+      .mockResolvedValueOnce(jsonRes({ id: 'auth-1', email: 'kid@example.com' }))
+      .mockResolvedValueOnce(jsonRes(true))
+      .mockResolvedValueOnce(jsonRes([{ household_id: 'h1', role: 'child' }]));
+
+    const res = await handler(req({ action: 'startChildConsent', memberName: 'Kid' }));
+    expect(res.status).toBe(403);
+    expect(startConsent).not.toHaveBeenCalled();
+  });
+
+  it('returns 500 when starting the consent session throws', async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock
+      .mockResolvedValueOnce(jsonRes({ id: 'auth-1', email: 'parent@example.com' }))
+      .mockResolvedValueOnce(jsonRes(true))
+      .mockResolvedValueOnce(jsonRes([{ household_id: 'h1', role: 'admin' }]));
+    vi.mocked(startConsent).mockRejectedValue(new Error('Stripe is down'));
+
+    const res = await handler(req({ action: 'startChildConsent', memberName: 'Kid' }));
+    expect(res.status).toBe(500);
+  });
+});
+
+describe('POST /api/setup — inviteMember child consent gate', () => {
+  it('rejects a child invite with 403 when no consent session is supplied', async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock
+      .mockResolvedValueOnce(jsonRes({ id: 'auth-1', email: 'parent@example.com' }))
+      .mockResolvedValueOnce(jsonRes(true)) // rate limit: allowed
+      .mockResolvedValueOnce(jsonRes([{ household_id: 'h1', role: 'admin' }])) // caller lookup
+      .mockResolvedValueOnce(jsonRes([])); // email not already a member
+
+    const res = await handler(req({ action: 'inviteMember', memberName: 'Kid', email: 'kid@example.com', role: 'child' }));
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: 'Parental consent verification is required to add a child.' });
+    expect(consumeConsent).not.toHaveBeenCalled();
+  });
+
+  it('rejects a child invite with 403 when the consent session does not verify', async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock
+      .mockResolvedValueOnce(jsonRes({ id: 'auth-1', email: 'parent@example.com' }))
+      .mockResolvedValueOnce(jsonRes(true))
+      .mockResolvedValueOnce(jsonRes([{ household_id: 'h1', role: 'superadmin' }]))
+      .mockResolvedValueOnce(jsonRes([]));
+    vi.mocked(consumeConsent).mockResolvedValue({ ok: false, error: 'Parental consent verification not found.' });
+
+    const res = await handler(req({
+      action: 'inviteMember', memberName: 'Kid', email: 'kid@example.com', role: 'child',
+      consentSessionId: 'cs_test_123',
+    }));
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: 'Parental consent verification not found.' });
+    expect(consumeConsent).toHaveBeenCalledWith({
+      sessionId: 'cs_test_123', authUserId: 'auth-1', householdId: 'h1', childName: 'Kid',
+    });
   });
 });

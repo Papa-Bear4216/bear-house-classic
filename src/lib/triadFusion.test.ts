@@ -212,3 +212,106 @@ describe('Triad Fusion System: JSON Pipeline Wrapper', () => {
     expect(result.error).toContain('aborted');
   });
 });
+
+describe('Triad Fusion System: storage-unavailable paths', () => {
+  const scope: TriadScope = {
+    householdId: 'house-101',
+    memberId: 'user-A',
+    memberName: 'Alice',
+    role: 'pet',
+    subscriptionStatus: 'active',
+    bypassBilling: false,
+    timestamp: Date.now(),
+  };
+
+  it('does nothing instead of throwing when no storage is available', () => {
+    const saved = (globalThis as any).localStorage;
+    delete (globalThis as any).localStorage;
+    try {
+      expect(() => purgeChatSession('house-101', 'user-A')).not.toThrow();
+      expect(() => purgeChatSession()).not.toThrow();
+      expect(hydrateScopedChat(scope)).toEqual([]);
+      expect(() => persistScopedChat(scope, [{ role: 'user', text: 'hi', ts: 1 }])).not.toThrow();
+    } finally {
+      (globalThis as any).localStorage = saved;
+    }
+  });
+});
+
+describe('Triad Fusion System: JSON Pipeline error paths', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('links a live external signal and returns a plain JSON envelope', async () => {
+    const fakeFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ status: 'ok' }),
+    });
+    vi.stubGlobal('fetch', fakeFetch);
+
+    const controller = new AbortController();
+    const result = await executeTriadJsonPipeline<{ status: string }>(
+      'https://example.com/api/chat',
+      { prompt: 'test' },
+      { signal: controller.signal }
+    );
+
+    expect(result).toEqual({ ok: true, data: { status: 'ok' } });
+    // The pipeline wired the live signal to its internal controller.
+    expect(fakeFetch.mock.calls[0][1].signal).toBeDefined();
+  });
+
+  it('reports an empty or invalid JSON payload', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => null,
+    }));
+    const result = await executeTriadJsonPipeline('https://example.com/api/chat', { prompt: 'test' });
+    expect(result).toEqual({ ok: false, error: 'Empty or invalid JSON payload returned by server' });
+  });
+
+  it('reports HTTP errors with the server text, or a fallback when the body is unreadable', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: false,
+      status: 500,
+      text: async () => 'boom',
+    }));
+    await expect(executeTriadJsonPipeline('https://example.com/api/chat', {}))
+      .resolves.toEqual({ ok: false, error: 'HTTP 500: boom' });
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: false,
+      status: 502,
+      text: async () => { throw new Error('no body'); },
+    }));
+    await expect(executeTriadJsonPipeline('https://example.com/api/chat', {}))
+      .resolves.toEqual({ ok: false, error: 'HTTP 502: Network response not ok' });
+  });
+
+  it('reports a network failure message and a non-Error rejection', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('socket hang up')));
+    await expect(executeTriadJsonPipeline('https://example.com/api/chat', {}))
+      .resolves.toEqual({ ok: false, error: 'socket hang up' });
+
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue('plain string failure'));
+    await expect(executeTriadJsonPipeline('https://example.com/api/chat', {}))
+      .resolves.toEqual({ ok: false, error: 'plain string failure' });
+  });
+
+  it('aborts on timeout', async () => {
+    const fakeFetch = vi.fn().mockImplementation((_url, opts) => new Promise((_, reject) => {
+      opts?.signal?.addEventListener('abort', () => {
+        reject(new DOMException('The user aborted a request.', 'AbortError'));
+      });
+    }));
+    vi.stubGlobal('fetch', fakeFetch);
+
+    const result = await executeTriadJsonPipeline(
+      'https://example.com/api/chat',
+      { prompt: 'test' },
+      { timeoutMs: 5 }
+    );
+    expect(result).toEqual({ ok: false, error: 'Request aborted or timed out' });
+  });
+});
