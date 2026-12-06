@@ -158,8 +158,17 @@ describe('MedsTab', () => {
 
 describe('ApptTab (via shell)', () => {
   it('lists upcoming and past appointments and adds one', async () => {
-    const future = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
-    const past = new Date(Date.now() - 10 * 86400000).toISOString().slice(0, 10);
+    // Freeze the clock: HealthHub labels an appointment with
+    // Math.round((date - Date.now()) / day), so a hard-coded '2d away'
+    // flips to '3d away' depending on the time of day the test runs.
+    // Freeze Date.now() at noon UTC and derive the expected label from
+    // the same frozen instant, so the assertion holds on any run date.
+    const frozenNow = new Date('2026-12-06T12:00:00.000Z').getTime();
+    vi.spyOn(Date, 'now').mockReturnValue(frozenNow);
+    const future = new Date(frozenNow + 3 * 86400000).toISOString().slice(0, 10);
+    const past = new Date(frozenNow - 10 * 86400000).toISOString().slice(0, 10);
+    const daysUntil = Math.round((new Date(future).getTime() - frozenNow) / 86400000);
+    const label = daysUntil === 0 ? 'Today!' : daysUntil === 1 ? 'Tomorrow' : `${daysUntil}d away`;
     localStorage.setItem('familyos_appointments', JSON.stringify([
       { id: 'a1', person: 'Abriana', type: 'Dentist', doctor: 'Dr. Smith', date: future, notes: '', createdAt: 1 },
       { id: 'a2', person: 'Michael', type: 'Doctor', doctor: '', date: past, notes: '', createdAt: 2 },
@@ -168,7 +177,7 @@ describe('ApptTab (via shell)', () => {
     await click(buttonByText(h.host, 'Appointments'));
     expect(h.host.textContent).toContain('1 upcoming');
     expect(h.host.textContent).toContain('Dentist');
-    expect(h.host.textContent).toContain('2d away');
+    expect(h.host.textContent).toContain(label);
     expect(h.host.textContent).toContain('Past');
     await click(buttonByText(h.host, 'Add Appt'));
     const dateInput = h.host.querySelector('input[type="date"]') as HTMLInputElement;
