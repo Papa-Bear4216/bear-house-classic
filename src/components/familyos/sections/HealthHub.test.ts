@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import HealthHub, { MedsTab } from './HealthHub';
+import HealthHub, { MedsTab, daysUntilLocal } from './HealthHub';
 import {
   buttonByText, click, renderEl, setupHarness, teardownHarness, typeInto, type Harness,
 } from '@/test/renderHarness';
@@ -156,34 +156,72 @@ describe('MedsTab', () => {
   });
 });
 
+describe('daysUntilLocal', () => {
+  const realTZ = process.env.TZ;
+  afterEach(() => {
+    if (realTZ === undefined) delete process.env.TZ; else process.env.TZ = realTZ;
+  });
+
+  it('counts calendar days in UTC', () => {
+    process.env.TZ = 'UTC';
+    const now = Date.parse('2026-12-06T12:00:00Z');
+    expect(daysUntilLocal('2026-12-06', now)).toBe(0);
+    expect(daysUntilLocal('2026-12-07', now)).toBe(1);
+    expect(daysUntilLocal('2026-12-09', now)).toBe(3);
+    expect(daysUntilLocal('2026-12-05', now)).toBe(-1);
+  });
+
+  it('counts calendar days in local time on a US Central evening', () => {
+    // 7 pm Dec 6 in Chicago is already 01:00 Dec 7 in UTC.
+    process.env.TZ = 'America/Chicago';
+    const now = Date.parse('2026-12-07T01:00:00Z');
+    expect(daysUntilLocal('2026-12-06', now)).toBe(0);
+    expect(daysUntilLocal('2026-12-07', now)).toBe(1);
+    expect(daysUntilLocal('2026-12-09', now)).toBe(3);
+    expect(daysUntilLocal('2026-12-05', now)).toBe(-1);
+  });
+
+  it('is not thrown off by a DST change', () => {
+    // US DST ends 2026-11-01, so that local day has 25 hours.
+    process.env.TZ = 'America/Chicago';
+    const now = Date.parse('2026-10-31T23:00:00Z'); // 6 pm Oct 31 local
+    expect(daysUntilLocal('2026-11-02', now)).toBe(2);
+  });
+});
+
 describe('ApptTab (via shell)', () => {
-  it('lists upcoming and past appointments and adds one', async () => {
-    // Freeze the clock: HealthHub labels an appointment with
-    // Math.round((date - Date.now()) / day), so a hard-coded '2d away'
-    // flips to '3d away' depending on the time of day the test runs.
-    // Freeze Date.now() at noon UTC and derive the expected label from
-    // the same frozen instant, so the assertion holds on any run date.
-    const frozenNow = new Date('2026-12-06T12:00:00.000Z').getTime();
-    vi.spyOn(Date, 'now').mockReturnValue(frozenNow);
-    const future = new Date(frozenNow + 3 * 86400000).toISOString().slice(0, 10);
-    const past = new Date(frozenNow - 10 * 86400000).toISOString().slice(0, 10);
-    const daysUntil = Math.round((new Date(future).getTime() - frozenNow) / 86400000);
-    const label = daysUntil === 0 ? 'Today!' : daysUntil === 1 ? 'Tomorrow' : `${daysUntil}d away`;
+  const realTZ = process.env.TZ;
+  afterEach(() => {
+    vi.useRealTimers();
+    if (realTZ === undefined) delete process.env.TZ; else process.env.TZ = realTZ;
+  });
+
+  it('lists upcoming and past appointments by local calendar day and adds one', async () => {
+    // Freeze the whole Date object (Date.now() and new Date()) at 7 pm on
+    // Dec 6 in US Central time, which is 01:00 Dec 7 in UTC. The old
+    // UTC-based maths put today's appointment under "Past" at this hour.
+    process.env.TZ = 'America/Chicago';
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-07T01:00:00.000Z'));
     localStorage.setItem('familyos_appointments', JSON.stringify([
-      { id: 'a1', person: 'Abriana', type: 'Dentist', doctor: 'Dr. Smith', date: future, notes: '', createdAt: 1 },
-      { id: 'a2', person: 'Michael', type: 'Doctor', doctor: '', date: past, notes: '', createdAt: 2 },
+      { id: 'a1', person: 'Abriana', type: 'Dentist', doctor: 'Dr. Smith', date: '2026-12-09', notes: '', createdAt: 1 },
+      { id: 'a2', person: 'Michael', type: 'Doctor', doctor: '', date: '2026-11-26', notes: '', createdAt: 2 },
+      { id: 'a3', person: 'Julia', type: 'Checkup', doctor: '', date: '2026-12-06', notes: '', createdAt: 3 },
+      { id: 'a4', person: 'Michael', type: 'Eye exam', doctor: '', date: '2026-12-07', notes: '', createdAt: 4 },
     ]));
     await renderEl(h, createElement(HealthHub));
     await click(buttonByText(h.host, 'Appointments'));
-    expect(h.host.textContent).toContain('1 upcoming');
-    expect(h.host.textContent).toContain('Dentist');
-    expect(h.host.textContent).toContain(label);
+    expect(h.host.textContent).toContain('3 upcoming');
+    expect(h.host.textContent).toContain('2026-12-09 · 3d away');
+    expect(h.host.textContent).toContain('2026-12-06 · Today!');
+    expect(h.host.textContent).toContain('2026-12-07 · Tomorrow');
     expect(h.host.textContent).toContain('Past');
+    expect(h.host.textContent).toContain('Michael · Doctor');
     await click(buttonByText(h.host, 'Add Appt'));
     const dateInput = h.host.querySelector('input[type="date"]') as HTMLInputElement;
-    await typeInto(dateInput, future);
+    await typeInto(dateInput, '2026-12-20');
     await click(buttonByText(h.host, 'Save'));
-    expect(h.host.textContent).toContain('2 upcoming');
+    expect(h.host.textContent).toContain('4 upcoming');
   });
 
   it('shows the empty state and requires a date', async () => {

@@ -82,6 +82,24 @@ const HealthHub: React.FC = () => {
   );
 };
 
+/**
+ * Whole calendar days from today to an appointment date, in the user's local
+ * time zone (0 = today, 1 = tomorrow, negative = past).
+ *
+ * `new Date('YYYY-MM-DD')` parses as UTC midnight, which is the wrong day for
+ * anyone outside UTC (an evening in US Central is already tomorrow in UTC).
+ * So a date-only string is parsed as local midnight and compared with local
+ * midnight today. Math.round absorbs the 23/25-hour days around DST changes.
+ */
+export function daysUntilLocal(dateStr: string, now: number = Date.now()): number {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+  const target = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(dateStr);
+  target.setHours(0, 0, 0, 0);
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  return Math.round((target.getTime() - today.getTime()) / 86400000);
+}
+
 export interface DoseLogEntry {
   id: string;
   medicationId: string;
@@ -453,8 +471,9 @@ const ApptTab: React.FC<{ isAdm: boolean; people: string[] }> = ({ isAdm, people
   };
 
   const active = appts.filter(a => !a.deletedAt);
-  const upcoming = active.filter(a => new Date(a.date).getTime() >= Date.now() - 86400000).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-  const past = active.filter(a => new Date(a.date).getTime() < Date.now() - 86400000);
+  const now = Date.now();
+  const upcoming = active.filter(a => daysUntilLocal(a.date, now) >= 0).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  const past = active.filter(a => daysUntilLocal(a.date, now) < 0);
 
   return (
     <div className="space-y-3">
@@ -500,7 +519,7 @@ const ApptTab: React.FC<{ isAdm: boolean; people: string[] }> = ({ isAdm, people
 
       <div className="space-y-2">
         {upcoming.map(a => {
-          const daysUntil = Math.round((new Date(a.date).getTime() - Date.now()) / 86400000);
+          const daysUntil = daysUntilLocal(a.date, now);
           return (
             <div key={a.id} className="flex items-start gap-3 bg-bark-700/40 border border-cream-400/10 rounded-xl px-3 py-2.5">
               <div className="w-8 h-8 rounded-lg bg-berry-600/40 border border-berry-500/30 flex items-center justify-center flex-shrink-0 mt-0.5">
