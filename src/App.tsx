@@ -18,7 +18,7 @@ import CalmReplyPage from "@/pages/CalmReply";
 import Privacy from "@/pages/Privacy";
 import Terms from "@/pages/Terms";
 import { onAuthStateChange, getHouseholdSession, getAccessToken, initNativeAuthRedirect, authedFetch } from "@/lib/householdAuth";
-import { pullFromCloud, subscribeToRealtime, supabase } from "@/lib/sync";
+import { pullFromCloud, setSyncMemberId, subscribeToRealtime, supabase } from "@/lib/sync";
 import { apiUrl } from "@/lib/api";
 import { AppProvider, useAppContext } from "@/contexts/AppContext";
 
@@ -88,11 +88,13 @@ const App = () => {
     getHouseholdSession().then((result) => {
       initialCheckDone.current = true;
       if (!result) {
+        setSyncMemberId(null);
         setAuthState((prev) => (prev === 'loading' ? 'signed_out' : prev));
         setSyncReady(true);
         return;
       }
       const sessionMs = performance.now() - loadStart;
+      setSyncMemberId(result.member?.id ?? null);
       setAuthState('ready');
       void pullFromCloud(result.householdId).catch(() => undefined).finally(() => {
         setSyncReady(true);
@@ -114,6 +116,7 @@ const App = () => {
       unsubRealtimeRef.current = subscribeToRealtime(result.householdId);
     }).catch(() => {
       initialCheckDone.current = true;
+      setSyncMemberId(null);
       setAuthState((prev) => (prev === 'loading' ? 'signed_out' : prev));
       setSyncReady(true);
     });
@@ -127,6 +130,7 @@ const App = () => {
     const unsubAuth = onAuthStateChange((loggedIn) => {
       if (!loggedIn) {
         if (!initialCheckDone.current) return; // transient pre-settle event — ignore
+        setSyncMemberId(null);
         setAuthState('signed_out');
         setSyncReady(true);
       } else if (initialCheckDone.current && authStateRef.current !== 'ready') {

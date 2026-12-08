@@ -51,26 +51,4 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Updated `supabase/tests/hermes_phase1_rls.sql` and `api/_hermesPhase1.test.ts` to verify null, non-object, missing-id, and blank-id rejections on new keys plus `authenticated` privilege denial in PGlite.
 - Fixed SonarCloud `typescript:S2871` in `src/lib/syncMerge.ts` (`canonical` now sorts object keys with `a.localeCompare(b)`).
 
-## 2026-12-08 — Antigravity (Gemini 4 Neon, High) — Standalone Calm Reply checker & public /calm-reply
-**Metrics:** Gemini 4 Neon, high effort · tokens `not metered` · wall time `not metered` · 24 files
-- Extracted BIFF tone checking into shared `src/lib/calmReplyCore.ts` + `src/components/calm-reply/CalmReplyChecker.tsx` / `CalmReplyModal.tsx`; `BiffToneCheckModal.tsx` now delegates to `CalmReplyModal` (`variant="coparent"`).
-- Made Calm Reply reachable in-app with co-parenting flags OFF via the `AppLayout` header, `FamilyHub`, and `HermesChat` (header button, starter, and automatic chat offer via `src/lib/calmReplyIntent.ts`).
-- Added public `/calm-reply` page (`src/pages/CalmReply.tsx` + Welcome/Hero links) backed by `POST /api/calm-reply` (`api/calm-reply.ts`, `api/_calmReply.ts`, `api/_ipRateLimit.ts`) using `tryCheapModelDetailed` with per-IP rate limiting (8/10m), nonce-delimited prompt-injection defense, `Cache-Control: no-store`, and zero persistence/logging of pasted text.
-- Verified `npm run typecheck`, `npm run lint`, `npm run check:api`, `npm test`, and `npm run build` all pass.
 
-## 2026-12-09 — Gitar — Shared public rate limits and stale rewrite cancellation
-**Metrics:** Gitar · tokens `not metered` · wall time `not metered` · 5 files
-- Moved public IP rate-limit counters from isolate memory to shared `family_data`, keyed by the hashed IP; updated calm-reply API tests to model the shared store without retaining message text.
-- Recipient changes now invalidate in-flight rewrites and clear loading; added a regression test that a stale response cannot render after the recipient changes.
-- Validation was unavailable in this session because shell execution was unavailable.
-
-## 2026-12-09 — Gitar — Corrected shared IP storage scope
-**Metrics:** Gitar · tokens `not metered` · wall time `not metered` · 7 files
-- Correction to the preceding entry: `family_data.household_id` is a UUID foreign key, so an `ip:<hash>` pseudo-household would fail. Public IP counters now use a dedicated `ip_rate_limits` table and API helpers, storing only the hashed IP, bucket, counter, and window start; access is restricted to `service_role` by migration.
-- Updated the calm-reply test backing store to model the dedicated shared counter helpers. The stale rewrite cancellation fix and regression test remain as described above.
-- The focused tests, typecheck, lint, API sanity check, full test suite, and build could not run: shell execution returned `NOT AVAILABLE` for each attempted validation command.
-
-## 2026-12-08 — Antigravity (Gemini 4 Neon, High) — Fix Calm Reply CI tests, fallback rate limit, and route coverage
-**Metrics:** Gemini 4 Neon, high effort · tokens `not metered` · wall time `not metered` · 7 files
-- Fixed `CalmReplyChecker.test.ts` to use `typeIntoTextarea` and `hasButton`, added `setLoading(false)` on draft/clear/recipient changes in `CalmReplyChecker.tsx`, and added `/calm-reply` route + Hermes Chat offer tests in `App.test.ts` and `HermesChat.test.ts`.
-- Added in-memory fallback in `api/_ipRateLimit.ts` if `ip_rate_limits` is unavailable, and verified `vitest`, `typecheck`, `lint`, `check:api`, and `build` all pass.

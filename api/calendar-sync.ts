@@ -2,6 +2,7 @@ export const config = { runtime: 'edge' };
 
 import { randomUnit } from '../src/lib/random';
 import { dbGet, dbSet, resolveHouseholdIdByWebhookToken } from './_db.js';
+import { filterVisibleFamilyItems } from './_hermesPrivacy.js';
 import { checkRateLimit } from './_rateLimit.js';
 import { parseBody, CalendarSyncBodySchema } from './_schemas.js';
 import { json as j, serverError } from './_responseHelpers.js';
@@ -60,7 +61,7 @@ export default async function handler(req: Request): Promise<Response> {
 
   try {
     const events = await fetchCalendarEvents(accessToken, calendarId);
-    const existing: any[] = (await dbGet('familyos_appointments', householdId)) || [];
+    const existing: any[] = filterVisibleFamilyItems((await dbGet('familyos_appointments', householdId)) || [], null);
     // Replace only THIS person+calendar's previously-synced events — a
     // bare `source !== 'google_calendar'` filter would wipe every other
     // household member's imported calendar on every sync.

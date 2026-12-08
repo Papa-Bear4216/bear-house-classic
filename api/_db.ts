@@ -9,6 +9,7 @@
  */
 import { sha256Hex } from './_secureCompare.js';
 import { parseHermesModelTier, type HermesModelTier } from '../src/lib/hermesModels.js';
+import { filterVisibleFamilyItems } from './_hermesPrivacy.js';
 
 const SUPABASE_URL = 'https://zjialvdolbkccduuwsck.supabase.co';
 
@@ -187,6 +188,12 @@ export async function dbGet(key: string, householdId: string): Promise<any> {
   if (!res.ok) return null;
   const rows = await res.json() as any[];
   return rows[0]?.value ?? null;
+}
+
+/** Read a family_data key and strip any owner-only items that do not belong to viewerMemberId. */
+export async function dbGetVisible(key: string, householdId: string, viewerMemberId: string | null): Promise<any> {
+  const val = await dbGet(key, householdId);
+  return Array.isArray(val) ? filterVisibleFamilyItems(val, viewerMemberId) : val;
 }
 
 /** Upsert a value by key, scoped to one household, into family_data table.
@@ -994,4 +1001,16 @@ export async function dbCountPendingMemoryReview(): Promise<number> {
   });
   if (!res.ok) throw new Error(`dbCountPendingMemoryReview failed: ${res.status}`);
   return Number((res.headers.get('content-range') || '').split('/')[1] || 0);
+}
+
+/** Build a Supabase REST URL using the configured base URL. */
+export function supabaseRestUrl(path: string): string {
+  const base = process.env.SUPABASE_URL || SUPABASE_URL;
+  return `${base}/rest/v1/${path.replace(/^\/+/, '')}`;
+}
+
+/** Build service-role headers for server-only Supabase REST calls. */
+export function supabaseServiceHeaders(extra?: Record<string, string>): Record<string, string> {
+  const serviceKey = process.env.SUPABASE_SERVICE_KEY!;
+  return { ...headers(serviceKey), ...extra };
 }

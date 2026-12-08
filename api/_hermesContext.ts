@@ -1,4 +1,5 @@
 import { dbGet, dbGetHouseholdMembersByHouseholdId, dbGetHouseholdMemory } from './_db.js';
+import { filterVisibleFamilyItems } from './_hermesPrivacy.js';
 import { HERMES_SYSTEM_PROMPT } from './_aiModels.js';
 import { HERMES_TOOLS, type ToolDefinition } from './_hermesTools.js';
 import { APP_MAP_DIGEST, MOUNTED_SURFACES } from './_appMap.js';
@@ -8,6 +9,7 @@ import { formatChicagoToday } from '../src/lib/householdDates.js';
 
 export interface HermesContextInput {
   householdId: string;
+  viewerMemberId?: string | null;
   callerRole: string;
   canControlDevices: boolean;
   surface: string;
@@ -65,19 +67,19 @@ export function formatHermesSnapshot(data: {
   }, now.getTime());
 }
 
-async function loadServerSnapshot(householdId: string, includeMoney: boolean): Promise<string> {
+async function loadServerSnapshot(householdId: string, includeMoney: boolean, viewerMemberId: string | null): Promise<string> {
   const keys = HERMES_SNAPSHOT_KEYS;
   const [tasks, shopping, appointments, promises, meals, routines, bills, pantry, kidsActivities, activities] = await Promise.all([
-    dbGet(keys.tasks, householdId),
-    dbGet(keys.shopping, householdId),
-    dbGet(keys.appointments, householdId),
-    dbGet(keys.promises, householdId),
-    dbGet(keys.meals, householdId),
-    dbGet(keys.routines, householdId),
-    includeMoney ? dbGet(keys.bills, householdId) : Promise.resolve(undefined),
-    dbGet(keys.pantry, householdId),
-    dbGet(keys.kidsActivities, householdId),
-    dbGet(keys.activities, householdId),
+    dbGet(keys.tasks, householdId).then((v) => filterVisibleFamilyItems(v, viewerMemberId)),
+    dbGet(keys.shopping, householdId).then((v) => filterVisibleFamilyItems(v, viewerMemberId)),
+    dbGet(keys.appointments, householdId).then((v) => filterVisibleFamilyItems(v, viewerMemberId)),
+    dbGet(keys.promises, householdId).then((v) => filterVisibleFamilyItems(v, viewerMemberId)),
+    dbGet(keys.meals, householdId).then((v) => filterVisibleFamilyItems(v, viewerMemberId)),
+    dbGet(keys.routines, householdId).then((v) => filterVisibleFamilyItems(v, viewerMemberId)),
+    includeMoney ? dbGet(keys.bills, householdId).then((v) => filterVisibleFamilyItems(v, viewerMemberId)) : Promise.resolve(undefined),
+    dbGet(keys.pantry, householdId).then((v) => filterVisibleFamilyItems(v, viewerMemberId)),
+    dbGet(keys.kidsActivities, householdId).then((v) => filterVisibleFamilyItems(v, viewerMemberId)),
+    dbGet(keys.activities, householdId).then((v) => filterVisibleFamilyItems(v, viewerMemberId)),
   ]);
   return formatLiveHouseholdData({
     tasks, shopping, appointments, promises, meals, routines,
@@ -106,7 +108,7 @@ export async function buildHermesContext(input: HermesContextInput): Promise<Her
   const [members, memories, serverSnapshot] = await Promise.all([
     dbGetHouseholdMembersByHouseholdId(input.householdId).catch(() => []),
     isAdmin ? dbGetHouseholdMemory(input.householdId).catch(() => []) : Promise.resolve([]),
-    input.clientSnapshot ? Promise.resolve('') : loadServerSnapshot(input.householdId, isAdmin).catch(() => ''),
+    input.clientSnapshot ? Promise.resolve('') : loadServerSnapshot(input.householdId, isAdmin, input.viewerMemberId ?? null).catch(() => ''),
   ]);
   const memberBlock = members.length
     ? `HOUSEHOLD MEMBERS (name and role): ${members.map((member) => `${member.name} (${member.role})`).join(', ')}`

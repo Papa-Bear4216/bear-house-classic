@@ -51,6 +51,7 @@ export interface CheapModelOptions {
   maxTokens?: number;
   jsonSchema?: CheapJsonSchema;
   effort?: CheapEffort;
+  model?: string;
 }
 
 // An explicit gateway key wins; otherwise the deployment's own OIDC token (Vercel
@@ -105,7 +106,7 @@ export async function tryCheapModelDetailed(prompt: string, options: CheapModelO
 
   const maxTokens = options.maxTokens ?? 600;
   const body: Record<string, unknown> = {
-    model: process.env.HERMES_CHEAP_MODEL || DEFAULT_CHEAP_MODEL,
+    model: options.model || process.env.HERMES_CHEAP_MODEL || DEFAULT_CHEAP_MODEL,
     max_tokens: maxTokens,
     messages: [{ role: 'user', content: prompt }],
   };
