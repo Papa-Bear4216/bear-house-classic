@@ -153,6 +153,7 @@ describe('PR 9: Nightly pass (A9, A12, A19)', () => {
         insertObservation: async () => ({ row: observation, created: true }),
       },
       extractDeps: {
+        purgeRaw: async () => {},
         routerDeps: {
           callModel,
           getDailyTokenUsage: async () => 0,
