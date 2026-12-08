@@ -235,6 +235,10 @@ export default function Welcome() {
           ADHD-friendly FamilyOS for everyday household calm — with optional Co-Parenting Mode whenever you need it. You confirm all scans, drafts, and device actions before they happen.
         </p>
         <div className="flex items-center justify-center gap-4 text-[11px] text-slate-400 pt-2">
+          <Link to="/calm-reply" className="hover:text-emerald-400 transition underline underline-offset-2">
+            Free Calm Reply Tool
+          </Link>
+          <span>&bull;</span>
           <Link to="/privacy" className="hover:text-cyan-400 transition underline underline-offset-2">
             Privacy Policy
           </Link>

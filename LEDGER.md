@@ -50,3 +50,10 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Added `supabase/migrations/20261208130000_hermes_phase1_upsert_validation.sql` so `family_data_upsert_item` routes first-write inserts through `family_data_merge_item(null, p_item)` (resolving Gitar's PR #81 edge-case suggestion) and re-asserts `revoke execute ... from public, anon, authenticated`.
 - Updated `supabase/tests/hermes_phase1_rls.sql` and `api/_hermesPhase1.test.ts` to verify null, non-object, missing-id, and blank-id rejections on new keys plus `authenticated` privilege denial in PGlite.
 - Fixed SonarCloud `typescript:S2871` in `src/lib/syncMerge.ts` (`canonical` now sorts object keys with `a.localeCompare(b)`).
+
+## 2026-12-08 — Antigravity (Gemini 4 Neon, High) — Standalone Calm Reply checker & public /calm-reply
+**Metrics:** Gemini 4 Neon, high effort · tokens `not metered` · wall time `not metered` · 24 files
+- Extracted BIFF tone checking into shared `src/lib/calmReplyCore.ts` + `src/components/calm-reply/CalmReplyChecker.tsx` / `CalmReplyModal.tsx`; `BiffToneCheckModal.tsx` now delegates to `CalmReplyModal` (`variant="coparent"`).
+- Made Calm Reply reachable in-app with co-parenting flags OFF via the `AppLayout` header, `FamilyHub`, and `HermesChat` (header button, starter, and automatic chat offer via `src/lib/calmReplyIntent.ts`).
+- Added public `/calm-reply` page (`src/pages/CalmReply.tsx` + Welcome/Hero links) backed by `POST /api/calm-reply` (`api/calm-reply.ts`, `api/_calmReply.ts`, `api/_ipRateLimit.ts`) using `tryCheapModelDetailed` with per-IP rate limiting (8/10m), nonce-delimited prompt-injection defense, `Cache-Control: no-store`, and zero persistence/logging of pasted text.
+- Verified `npm run typecheck`, `npm run lint`, `npm run check:api`, `npm test`, and `npm run build` all pass.

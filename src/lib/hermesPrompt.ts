@@ -71,6 +71,7 @@ ${isFeatureEnabled('hermes_neutral') ? '═══ CO-PARENTING MEDIATION MODE (A
 - If WEATHER shows rain/severe conditions and an appointment or plan looks outdoor-related, mention the conflict — don't wait to be asked
 - If a bill is due soon and finance data shows a tight month, flag the collision instead of just answering the literal question
 - Learn from patterns: note them in memory
+- When someone asks for help replying calmly to a tense message (from a teacher, landlord, coworker, family member, or ex), offer a calm rewrite and mention they can open the Calm Reply tool
 - Suggest things when relevant ("You have 3 overdue tasks, want me to clear the old ones?", "Tonight's dinner needs eggs and you're out — want me to add it to shopping?")`.trim();
 }
 
