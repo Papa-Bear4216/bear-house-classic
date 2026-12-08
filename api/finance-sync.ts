@@ -2,6 +2,8 @@
 export const config = { runtime: 'edge' };
 
 import { allHouseholdIds, dbGetHouseholdMembersByHouseholdId } from './_db.js';
+import { dbListResumeFirstHouseholdIds } from './_hermesDb.js';
+import { orderHouseholdsForNightlyPass, runHermesNightlyPass } from './_hermesNightly.js';
 import { runDailyBrainChecks } from './daily-brain.js';
 import { notifyPush } from './_notify.js';
 import { json as j } from './_responseHelpers.js';
@@ -43,13 +45,28 @@ export default async function handler(req: Request): Promise<Response> {
   if (!CRON_SECRET || suppliedToken !== CRON_SECRET) return j({ error: 'Unauthorized' }, 401);
   if (req.method !== 'GET') return j({ error: 'Method not allowed' }, 405);
 
-  const householdIds = await allHouseholdIds();
+  const rawHouseholdIds = await allHouseholdIds();
+  const resumeFirstIds = await dbListResumeFirstHouseholdIds().catch(() => []);
+  const householdIds = orderHouseholdsForNightlyPass(rawHouseholdIds, resumeFirstIds);
+  const perHouseholdBudgetMs = Math.max(2_000, Math.floor(15_000 / Math.max(1, householdIds.length)));
+
   const results = await Promise.all(householdIds.map(async (householdId) => {
     const sync = await syncHousehold(householdId);
     // Piggybacks on this cron rather than getting its own — see daily-brain.ts.
     const dailyBrain = await runDailyBrainChecks(householdId);
-    await maybeNotifyDailySummary(householdId, dailyBrain);
-    return { ...sync, dailyBrain };
+    const hermes = await runHermesNightlyPass(householdId, {
+      dailyBrain,
+      timeBudgetMs: perHouseholdBudgetMs,
+    }).catch((e: any) => ({
+      householdId,
+      status: 'error' as const,
+      digestsCreated: 0,
+      error: e?.message || 'hermes nightly failed',
+    }));
+    if (!hermes.digestsCreated) {
+      await maybeNotifyDailySummary(householdId, dailyBrain);
+    }
+    return { ...sync, dailyBrain, hermes };
   }));
   return j({ households: results });
 }
