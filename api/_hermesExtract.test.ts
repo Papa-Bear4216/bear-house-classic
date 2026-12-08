@@ -237,6 +237,105 @@ describe('PR 7: Extraction pipeline (A4-A8, A18, A27)', () => {
     expect(res.candidates).toHaveLength(0);
   });
 
+  it('A8: deduplicates candidates produced in the same extraction run', async () => {
+    const first = makeObs({
+      id: 'obs-test-1',
+      title: 'TEST Soccer practice',
+      body: 'TEST Soccer practice is at 5 PM',
+    });
+    const second = makeObs({
+      id: 'obs-test-2',
+      external_id: 'ext-2',
+      title: 'TEST Soccer practice',
+      body: 'TEST Soccer practice is at 5 PM',
+    });
+    const res = await extractHermesActions(
+      {
+        householdId: 'hh-test-1',
+        observations: [first, second],
+        members,
+        householdSettings: HERMES_HOUSEHOLD_DEFAULTS,
+        memberSettingsById: new Map([['m-parent-a', HERMES_MEMBER_DEFAULTS]]),
+      },
+      {
+        purgeRaw: async () => {},
+        routerDeps: makeRouterDeps({
+          items: [
+            {
+              observation_id: first.id,
+              action_type: 'addTask',
+              confidence: 0.9,
+              title: 'TEST Soccer practice',
+              quote: 'TEST Soccer practice is at 5 PM',
+            },
+            {
+              observation_id: second.id,
+              action_type: 'addTask',
+              confidence: 0.9,
+              title: 'TEST Soccer practice',
+              quote: 'TEST Soccer practice is at 5 PM',
+            },
+          ],
+        }),
+      },
+    );
+
+    expect(res.candidates).toHaveLength(1);
+    expect(res.candidates[0].observationId).toBe(first.id);
+  });
+
+  it('does not purge raw email when the model call fails', async () => {
+    const obs = makeObs({});
+    const purged: string[] = [];
+    const routerDeps = makeRouterDeps({ items: [] });
+    routerDeps.callModel = async () => ({
+      text: null,
+      usage: { input: 0, output: 0 },
+      tokenSource: 'reported',
+      status: 'error',
+    });
+
+    const res = await extractHermesActions(
+      {
+        householdId: 'hh-test-1',
+        observations: [obs],
+        members,
+        householdSettings: HERMES_HOUSEHOLD_DEFAULTS,
+        memberSettingsById: new Map([['m-parent-a', HERMES_MEMBER_DEFAULTS]]),
+      },
+      { purgeRaw: async (id) => { purged.push(id); }, routerDeps },
+    );
+
+    expect(res.purgedObservationIds).toEqual([]);
+    expect(purged).toEqual([]);
+  });
+
+  it('does not purge raw email when the model response is invalid JSON', async () => {
+    const obs = makeObs({});
+    const purged: string[] = [];
+    const routerDeps = makeRouterDeps({ items: [] });
+    routerDeps.callModel = async () => ({
+      text: 'not-json',
+      usage: { input: 0, output: 0 },
+      tokenSource: 'reported',
+      status: 'ok',
+    });
+
+    const res = await extractHermesActions(
+      {
+        householdId: 'hh-test-1',
+        observations: [obs],
+        members,
+        householdSettings: HERMES_HOUSEHOLD_DEFAULTS,
+        memberSettingsById: new Map([['m-parent-a', HERMES_MEMBER_DEFAULTS]]),
+      },
+      { purgeRaw: async (id) => { purged.push(id); }, routerDeps },
+    );
+
+    expect(res.purgedObservationIds).toEqual([]);
+    expect(purged).toEqual([]);
+  });
+
   it('A27: keep_24h keeps raw body 1h after extraction and purges it after 24h', async () => {
     const obs = makeObs({ observed_at: '2026-12-08T06:00:00Z' });
     const memberSettings = new Map([

@@ -74,3 +74,8 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Added `api/_hermesDates.ts` (`quoteStatesDate`) for timezone-aware date/time parsing parameterized by household IANA timezone (generalizing `src/lib/householdDates.ts`, which hardcodes `America/Chicago`).
 - Added `api/_hermesExtract.ts` (`extractHermesActions`, `purgeExpiredObservations`) with batches of up to 10, `asUntrustedBlock`, JSON-schema-only output, exact-substring quote verification, `hermesDedupe` near-match dedupe, policy enforcement, and `raw_email_retention` purging.
 - Verified A4-A8, A18, and A27 in `api/_hermesExtract.test.ts` (6/6 passing).
+
+## 2026-12-08 — Gitar AI code fixer — Hermes extraction retention and dedupe
+**Metrics:** model/mode not exposed · tokens not metered · wall time not metered · 3 files
+- Raw email is purged only after a successful model-response JSON parse; candidate titles accepted during one run are added to the dedupe set.
+- Added regression coverage for in-run duplicate candidates, failed model calls, and invalid JSON responses. Validation could not be run because terminal tooling was unavailable.
