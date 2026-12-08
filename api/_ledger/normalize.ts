@@ -13,7 +13,7 @@ export function normalizeClaim(text: string): string {
     .normalize('NFKC')
     .toLowerCase()
     .replace(/[^\S\r\n]+/g, ' ')
-    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }

@@ -87,6 +87,7 @@ describe('PR 5: Fact ledger rules (F1-F5, F7)', () => {
 
   it('normalizes compatibility forms while preserving Unicode letters and digits', () => {
     expect(normalizeClaim('ＣＡＦÉ 東京 １２!')).toBe('café 東京 12');
+    expect(normalizeClaim('بّ')).not.toBe(normalizeClaim('ب'));
 
     const { rule } = createForgetArtifacts('café 東京', 'm-parent-a');
     expect(matchesForgetRule('ＣＡＦÉ 東京!', [rule])).toBe(true);

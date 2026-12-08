@@ -57,4 +57,13 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Added `GET /api/hermes-sources` (Edge route) and `api/_hermesDb.ts` service-role REST helpers using `supabaseRestUrl`/`supabaseServiceHeaders` from `api/_db.ts`.
 - Verified A2 (adding `testEcho` to `SOURCE_PLUGINS` exposes it in `GET /api/hermes-sources`) and A3 (double Gmail fixture ingestion produces 1 `hermes_observations` row in PGlite).
 
+## 2026-12-08 — Gitar — Source cursor upserts through expression-index RPC
+**Metrics:** Gitar code reviewer · tokens `not metered` · wall time `not metered` · 4 files
+- Routed Hermes source cursor writes through `hermes_upsert_source_cursor`, whose new migration RPC targets the null-aware expression index and updates existing cursors.
+- Added a PGlite regression test for repeated household-level cursor writes. Validation could not run in this environment because terminal commands returned `NOT AVAILABLE`.
+
+## 2026-12-08 — Gitar — Hermes Pickups Phase 1 PR 5: Preserve combining marks in claims
+**Metrics:** Gitar code reviewer · tokens `not metered` · wall time `not metered` · 3 files
+- Preserved Unicode combining marks during claim normalization so distinct non-Latin claims remain distinct, with a regression assertion for Arabic diacritics.
+
 
