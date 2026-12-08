@@ -29,3 +29,8 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 ## 2026-12-08 — Grok 4.7 (Cursor cloud) — Sonar reliability gate on meal quantity text
 **Metrics:** Grok 4.7, high effort · tokens `not metered` · wall time `not metered` · 2 files
 - PR #77 quality gate failed on new-code reliability. Sonar flagged `quantityText` in `src/lib/mealShopping.ts` because both sides of the integer check returned the same string. The quantity is now formatted once.
+
+## 2026-12-08 — Grok 4.7 (Cursor cloud) — Three-way merge when an id-array push conflicts
+**Metrics:** Grok 4.7, high effort · tokens `not metered` · wall time `not metered` · 6 files
+- A 409 on `household_tasks`, `familyos_shopping`, `familyos_bills`, `familyos_appointments`, `familyos_meals`, `familyos_pantry`, or `familyos_cars` now merges by item id (base = last acknowledged array, kept on the device and on the offline queue entry) and retries once. Local-only and server-only edits both stay. Both-changed items follow `updatedAt` when both have one; otherwise the server copy stays and the local copy is stored in `sync_conflicts` (`getSyncConflicts()`).
+- `api/data-write.ts` compare-and-set is unchanged. Keys that are not id-bearing arrays still adopt the server value. A15 covered. Hermes Pickups phase 1, PR 1.

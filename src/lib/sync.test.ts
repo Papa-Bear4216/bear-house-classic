@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { pullFromCloud, pushToCloud, isWriteQueued, getOfflineSyncStatus, getOfflineSyncSnapshot, subscribeOfflineSyncStatus, retryOfflineWrites, clearLocalHouseholdCache, subscribeToRealtime } from './sync';
+import { pullFromCloud, pushToCloud, isWriteQueued, getOfflineSyncStatus, getOfflineSyncSnapshot, subscribeOfflineSyncStatus, retryOfflineWrites, clearLocalHouseholdCache, subscribeToRealtime, getSyncConflicts } from './sync';
 
 const realtime = vi.hoisted(() => ({
   on: vi.fn(),
@@ -102,6 +102,121 @@ describe('pushToCloud write serialization', () => {
     // householdId in the body — the new server ignores it. Must not be
     // silently dropped in a future refactor before every server is upgraded.
     expect(calls[0].householdId).toBe('household-1');
+  });
+
+  it('A15: keeps a local task edit and a server-added TEST Dentist item', async () => {
+    const base = [{ id: 't1', title: 'TEST Soccer practice', updatedAt: 1 }];
+    const local = [{ id: 't1', title: 'TEST Soccer practice moved', updatedAt: 2 }];
+    const dentist = { id: 't2', title: 'TEST Dentist', updatedAt: 3 };
+    const server = [base[0], dentist];
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ ok: true, updatedAt: '2026-12-08T00:00:00.000Z' }), { status: 200 }),
+    ));
+    expect(await pushToCloud('household_tasks', base)).toBe(true);
+
+    const calls: any[] = [];
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (_url, opts) => {
+      const body = JSON.parse(opts.body);
+      calls.push(body);
+      if (calls.length === 1) {
+        return new Response(JSON.stringify({
+          error: 'Version conflict', current: server, currentUpdatedAt: '2026-12-08T06:00:00.000Z',
+        }), { status: 409 });
+      }
+      return new Response(JSON.stringify({ ok: true, updatedAt: '2026-12-08T06:01:00.000Z' }), { status: 200 });
+    }));
+
+    expect(await pushToCloud('household_tasks', local)).toBe(true);
+    expect(calls).toHaveLength(2);
+    expect(calls[0].expectedUpdatedAt).toBe('2026-12-08T00:00:00.000Z');
+    expect(calls[0].value).toEqual(local);
+    expect(calls[1].expectedUpdatedAt).toBe('2026-12-08T06:00:00.000Z');
+    expect(calls[1].value).toEqual([local[0], dentist]);
+    expect(JSON.parse(localStorage.getItem('household_tasks')!)).toEqual([local[0], dentist]);
+    expect(getSyncConflicts()).toEqual([]);
+  });
+
+  it('retries a mergeable 409 only once, then adopts the newer server array', async () => {
+    const base = [{ id: 't1', title: 'TEST Soccer practice', updatedAt: 1 }];
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ ok: true, updatedAt: 'T1' }), { status: 200 }),
+    ));
+    expect(await pushToCloud('household_tasks', base)).toBe(true);
+
+    const firstServer = [base[0], { id: 't2', title: 'TEST Dentist', updatedAt: 3 }];
+    const secondServer = [{ id: 't9', title: 'TEST Later edit', updatedAt: 9 }];
+    const bodies = [firstServer, secondServer];
+    const calls: any[] = [];
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (_url, opts) => {
+      const body = JSON.parse(opts.body);
+      calls.push(body);
+      const current = bodies[calls.length - 1];
+      return new Response(JSON.stringify({
+        error: 'Version conflict', current, currentUpdatedAt: `T${calls.length + 1}`,
+      }), { status: 409 });
+    }));
+
+    expect(await pushToCloud('household_tasks', [{ id: 't1', title: 'TEST Soccer practice moved', updatedAt: 2 }])).toBe(false);
+    expect(calls).toHaveLength(2);
+    expect(calls[1].value).toEqual([
+      { id: 't1', title: 'TEST Soccer practice moved', updatedAt: 2 },
+      firstServer[1],
+    ]);
+    expect(JSON.parse(localStorage.getItem('household_tasks')!)).toEqual(secondServer);
+    expect(isWriteQueued('household_tasks')).toBe(false);
+  });
+
+  it('saves a review note when both sides changed an item that has no updatedAt', async () => {
+    const base = [{ id: 't1', title: 'TEST Soccer practice' }];
+    const localItem = { id: 't1', title: 'TEST Soccer practice local' };
+    const added = { id: 't4', title: 'TEST Pack lunch' };
+    const serverItem = { id: 't1', title: 'TEST Soccer practice server' };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ ok: true, updatedAt: 'T1' }), { status: 200 }),
+    ));
+    expect(await pushToCloud('household_tasks', base)).toBe(true);
+    store.delete('sync_conflicts');
+
+    const calls: any[] = [];
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (_url, opts) => {
+      calls.push(JSON.parse(opts.body));
+      if (calls.length === 1) {
+        return new Response(JSON.stringify({
+          error: 'Version conflict', current: [serverItem], currentUpdatedAt: 'T2',
+        }), { status: 409 });
+      }
+      return new Response(JSON.stringify({ ok: true, updatedAt: 'T3' }), { status: 200 });
+    }));
+
+    expect(await pushToCloud('household_tasks', [localItem, added])).toBe(true);
+    expect(calls[1].value).toEqual([serverItem, added]);
+    const notes = getSyncConflicts();
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toMatchObject({
+      key: 'household_tasks',
+      itemId: 't1',
+      local: localItem,
+      server: serverItem,
+      resolution: 'server',
+    });
+    expect(notes[0].note).toContain('review');
+  });
+
+  it('still adopts the server value when a merge key is not an id-bearing array', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ ok: true, updatedAt: 'T1' }), { status: 200 }),
+    ));
+    expect(await pushToCloud('household_tasks', ['local-text'])).toBe(true);
+
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({
+        error: 'Version conflict', current: ['server-text'], currentUpdatedAt: 'T2',
+      }), { status: 409 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    expect(await pushToCloud('household_tasks', ['local-text', 'more'])).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(localStorage.getItem('household_tasks')!)).toEqual(['server-text']);
   });
 
   it('only sends the latest of several edits queued during one in-flight push', async () => {
@@ -278,6 +393,39 @@ describe('offline queue', () => {
     expect(replayFetch.mock.calls.filter((call: any[]) =>
       JSON.parse(call[1].body).key === 'single-flight-key')).toHaveLength(1);
     expect(isWriteQueued('single-flight-key')).toBe(false);
+  });
+
+  it('A15: replays an offline task edit without dropping a server-added TEST Dentist', async () => {
+    const base = [{ id: 't1', title: 'TEST Soccer practice', updatedAt: 1 }];
+    const local = [{ id: 't1', title: 'TEST Soccer practice moved', updatedAt: 2 }];
+    const dentist = { id: 't2', title: 'TEST Dentist', updatedAt: 3 };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ ok: true, updatedAt: 'T1' }), { status: 200 }),
+    ));
+    expect(await pushToCloud('household_tasks', base)).toBe(true);
+
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    expect(await pushToCloud('household_tasks', local)).toBe(false);
+    expect(isWriteQueued('household_tasks')).toBe(true);
+    const queued = JSON.parse(store.get('sync_offline_queue')!);
+    expect(queued.find((item: { key: string }) => item.key === 'household_tasks').base).toEqual(base);
+
+    let call = 0;
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => {
+      call += 1;
+      if (call === 1) {
+        return new Response(JSON.stringify({
+          error: 'Version conflict',
+          current: [base[0], dentist],
+          currentUpdatedAt: 'T2',
+        }), { status: 409 });
+      }
+      return new Response(JSON.stringify({ ok: true, updatedAt: 'T3' }), { status: 200 });
+    }));
+    await retryOfflineWrites();
+    await vi.waitFor(() => expect(isWriteQueued('household_tasks')).toBe(false));
+    expect(call).toBe(2);
+    expect(JSON.parse(store.get('household_tasks')!)).toEqual([local[0], dentist]);
   });
 });
 
