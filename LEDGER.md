@@ -68,3 +68,9 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Added `api/_privacy/egress.ts` (`maskForCloud`, `rehydrateObject`, `verifyQuoteAgainstOriginal`, `planPrivacyEgress`) keeping placeholder maps in memory only and enforcing `minors_cloud` (`masked`/`local_only`/`off`).
 - Added `api/_router/` (`lanes.ts`, `index.ts`) with `micro`/`standard`/`careful`/`deep_risky` lanes, two-strike escalation persisted in `hermes_circuit`, 30m 429 circuit breaker, 80%/100% daily token cap enforcement, and `hermes_model_calls` logging with no prompt text.
 - Verified R1-R8, A22, and P11 (`api/_router/router.test.ts`, `api/_privacy/egress.test.ts`, `api/_cheapModel.test.ts`, 15/15 passing).
+
+## 2026-12-08 — Gitar — Hermes router retry and privacy placeholder fixes
+**Metrics:** Gitar · tokens in/out `not metered` · wall time `not metered` · 5 files
+- A single-step chain now retries its last available step after one persisted strike, so `deep_risky` can reach the two-strike stop; added a regression test.
+- School and doctor placeholder numbers now continue from the shared map across literal and regex passes; added coverage verifying distinct placeholders rehydrate to the original names.
+- Validation remains unavailable because command execution returned `NOT AVAILABLE`; focused tests, typecheck, lint, build, and API sanity checks could not run.

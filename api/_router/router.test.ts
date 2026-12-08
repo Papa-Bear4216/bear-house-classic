@@ -107,6 +107,34 @@ describe('PR 6: Router lanes, strikes, circuit breaker, budget, and call ledger 
     expect(callModel).not.toHaveBeenCalled();
   });
 
+  it('retries the only step after one persisted strike, then stops after the second strike', async () => {
+    const callModel = vi.fn(async () => ({
+      text: null,
+      usage: { input: 50, output: 0 },
+      tokenSource: 'estimated' as const,
+      status: 'timeout' as const,
+    }));
+    const { deps, getCircuitState } = makeMemoryDeps({ callModel });
+
+    const first = await routeModelCall(
+      { householdId: 'hh-1', lane: 'deep_risky', prompt: 'p' },
+      deps,
+    );
+    expect(first.status).toBe('error');
+    expect(first.attempts).toBe(1);
+    expect(first.strikes).toBe(1);
+
+    const second = await routeModelCall(
+      { householdId: 'hh-1', lane: 'deep_risky', prompt: 'p' },
+      deps,
+    );
+    expect(second.status).toBe('stopped');
+    expect(second.attempts).toBe(1);
+    expect(second.strikes).toBe(2);
+    expect(callModel).toHaveBeenCalledTimes(2);
+    expect(getCircuitState()?.strikes).toBe(2);
+  });
+
   it('R6: limit (429) opens circuit breaker for 30 minutes', async () => {
     let now = 1_700_000_000_000;
     const callModel = vi.fn(async () => ({
