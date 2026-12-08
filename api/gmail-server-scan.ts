@@ -24,22 +24,31 @@
  * connecting member to confirm first rather than auto-sharing silently.
  */
 import { getMemberGmailAccessToken } from './_gmail.js';
+import { dbGetMemberGmailToken } from './_db.js';
 
 const GMAIL_QUERIES = [
   'subject:(payment due OR bill due OR invoice OR amount due) newer_than:14d',
   'subject:(appointment OR reminder OR confirmation OR scheduled) newer_than:14d',
 ];
 
-interface GmailHit { id: string; subject: string; date: string; from: string; snippet: string; }
+export interface GmailHit { id: string; subject: string; date: string; from: string; snippet: string; }
 
-async function fetchGmailMessages(accessToken: string, query: string, maxResults = 5): Promise<GmailHit[]> {
+export type GmailScanStatus = 'ok' | 'not_connected' | 'needs_reconnect';
+
+export interface GmailScanResult {
+  status: GmailScanStatus;
+  hits: GmailHit[];
+}
+
+async function fetchGmailMessages(accessToken: string, query: string, maxResults = 5): Promise<{ hits: GmailHit[]; unauthorized: boolean }> {
   const listRes = await fetch(
     `https://gmail.googleapis.com/gmail/v1/users/me/messages?q=${encodeURIComponent(query)}&maxResults=${maxResults}`,
     { headers: { Authorization: `Bearer ${accessToken}` } }
   );
-  if (!listRes.ok) return [];
+  if (listRes.status === 401 || listRes.status === 403) return { hits: [], unauthorized: true };
+  if (!listRes.ok) return { hits: [], unauthorized: false };
   const list = await listRes.json() as any;
-  if (!list.messages?.length) return [];
+  if (!list.messages?.length) return { hits: [], unauthorized: false };
 
   const messages = await Promise.all(
     list.messages.slice(0, maxResults).map(async (m: { id: string }) => {
@@ -54,18 +63,36 @@ async function fetchGmailMessages(accessToken: string, query: string, maxResults
       return { id: m.id, subject: hdrs.Subject || '', date: hdrs.Date || '', from: hdrs.From || '', snippet: msg.snippet || '' };
     })
   );
-  return messages.filter(Boolean) as GmailHit[];
+  return { hits: messages.filter(Boolean) as GmailHit[], unauthorized: false };
+}
+
+/**
+ * Detailed per-member Gmail scan that distinguishes "never connected" from
+ * "grant revoked / needs reconnect" for Hermes Pickups.
+ */
+export async function scanMemberGmailDetailed(memberId: string): Promise<GmailScanResult> {
+  const stored = await dbGetMemberGmailToken(memberId);
+  if (!stored) return { status: 'not_connected', hits: [] };
+
+  const accessToken = await getMemberGmailAccessToken(memberId);
+  if (!accessToken) return { status: 'needs_reconnect', hits: [] };
+
+  const all: GmailHit[] = [];
+  for (const query of GMAIL_QUERIES) {
+    const res = await fetchGmailMessages(accessToken, query);
+    if (res.unauthorized) return { status: 'needs_reconnect', hits: [] };
+    all.push(...res.hits);
+  }
+  return {
+    status: 'ok',
+    hits: Array.from(new Map(all.map(h => [h.id, h])).values()),
+  };
 }
 
 /** Returns recent bill/appointment-shaped emails for this member, or null
  * if they haven't connected Gmail / the grant was revoked. */
 export async function scanMemberGmail(memberId: string): Promise<GmailHit[] | null> {
-  const accessToken = await getMemberGmailAccessToken(memberId);
-  if (!accessToken) return null;
-
-  const all: GmailHit[] = [];
-  for (const query of GMAIL_QUERIES) {
-    all.push(...await fetchGmailMessages(accessToken, query));
-  }
-  return Array.from(new Map(all.map(h => [h.id, h])).values());
+  const result = await scanMemberGmailDetailed(memberId);
+  if (result.status !== 'ok') return null;
+  return result.hits;
 }
