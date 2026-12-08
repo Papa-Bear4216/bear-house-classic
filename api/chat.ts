@@ -455,6 +455,7 @@ The current user is a child member of the family. Keep answers age-appropriate, 
   if (surface) {
     const context = await buildHermesContext({
       householdId,
+      viewerMemberId: caller?.memberId ?? null,
       callerRole,
       canControlDevices: effectiveCanControl,
       surface,

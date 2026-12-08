@@ -445,6 +445,17 @@ if (typeof window !== 'undefined') {
   });
 }
 
+function stripForeignOwnerItems(value: unknown, viewerMemberId: string | null): unknown {
+  if (!Array.isArray(value)) return value;
+  return value.filter((item) => {
+    if (!item || typeof item !== 'object') return true;
+    const row = item as { visibility?: unknown; ownerMemberId?: unknown };
+    if (row.visibility !== 'owner') return true;
+    if (!viewerMemberId) return false;
+    return row.ownerMemberId === viewerMemberId;
+  });
+}
+
 export async function pullFromCloud(householdId: string): Promise<void> {
   const generation = ++householdGeneration;
   try {
@@ -480,9 +491,10 @@ export async function pullFromCloud(householdId: string): Promise<void> {
       // local value is newer than what the server has. It'll be replayed
       // after the queue flushes.
       if (isQueued(row.key, householdId)) continue;
-      localStorage.setItem(row.key, JSON.stringify(row.value));
+      const safeValue = stripForeignOwnerItems(row.value, localStorage.getItem('familyos_current_member_id'));
+      localStorage.setItem(row.key, JSON.stringify(safeValue));
       if (row.updated_at) knownVersions.set(`${householdId}:${row.key}`, row.updated_at);
-      rememberArrayBase(householdId, row.key, row.value);
+      rememberArrayBase(householdId, row.key, safeValue);
     }
     currentHouseholdId = householdId;
     syncEnabled = true;
@@ -652,9 +664,10 @@ export function subscribeToRealtime(householdId: string): () => void {
           // Don't apply a remote change to a key we have a queued local
           // write for — the queued edit is newer and reconciles after flush.
           if (isQueued(row.key, householdId)) return;
-          localStorage.setItem(row.key, JSON.stringify(row.value));
+          const safeValue = stripForeignOwnerItems(row.value, localStorage.getItem('familyos_current_member_id'));
+          localStorage.setItem(row.key, JSON.stringify(safeValue));
           if (row.updated_at) knownVersions.set(`${householdId}:${row.key}`, row.updated_at);
-          rememberArrayBase(householdId, row.key, row.value);
+          rememberArrayBase(householdId, row.key, safeValue);
           notifyListeners(row.key);
         }
       }

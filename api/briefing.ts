@@ -13,6 +13,7 @@ import { tryCheapModel } from './_cheapModel.js';
 import { tryBridge } from './_subscriptionBridge.js';
 import { anthropicTarget } from './_anthropicEndpoint.js';
 import { dbGet, resolveHouseholdIdByWebhookToken } from './_db.js';
+import { filterVisibleFamilyItems } from './_hermesPrivacy.js';
 import { resolveAiKeys } from './_aiKeys.js';
 import { parseBody, BriefingParamsSchema, BriefingJsonInputSchema } from './_schemas.js';
 import { error as jError, serverError } from './_responseHelpers.js';
@@ -20,7 +21,8 @@ import { GEMINI_MODEL, CLAUDE_MODELS, HERMES_PERSONA } from './_aiModels.js';
 import { webhookToken } from './_webhookToken.js';
 
 async function getKey(key: string, householdId: string) {
-  return (await dbGet(key, householdId)) ?? [];
+  const val = (await dbGet(key, householdId)) ?? [];
+  return Array.isArray(val) ? filterVisibleFamilyItems(val, null) : val;
 }
 
 function isToday(ts: number | null | undefined): boolean {

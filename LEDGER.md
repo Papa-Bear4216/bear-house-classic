@@ -74,3 +74,10 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Added `api/_hermesDates.ts` (`quoteStatesDate`) for timezone-aware date/time parsing parameterized by household IANA timezone (generalizing `src/lib/householdDates.ts`, which hardcodes `America/Chicago`).
 - Added `api/_hermesExtract.ts` (`extractHermesActions`, `purgeExpiredObservations`) with batches of up to 10, `asUntrustedBlock`, JSON-schema-only output, exact-substring quote verification, `hermesDedupe` near-match dedupe, policy enforcement, and `raw_email_retention` purging.
 - Verified A4-A8, A18, and A27 in `api/_hermesExtract.test.ts` (6/6 passing).
+
+## 2026-12-08 — Antigravity (Gemini 4 Neon, High) — Hermes Pickups Phase 1 PR 8: Applying actions & privacy audit
+**Metrics:** Gemini 4 Neon, high effort · tokens `not metered` · wall time `not metered` · 13 files
+- Added `supabase/migrations/20261208140000_hermes_owner_family_data_rls.sql` (tightens `family_data` SELECT RLS so `*:owner:*` keys are hidden even from `superadmin`, plus `family_data_remove_item` RPC for atomic Undo).
+- Added `api/_hermesPrivacy.ts` and `api/_hermesApply.ts` (server port of `addTask`, `addShopping`, `addAppointment`, `addBill`, `updateBill` with atomic writes, readback verification, `undoHermesAction`, and `shared_lists_from_private_sources` support).
+- Hardened server reads (`api/_db.ts`, `api/_hermesContext.ts`, `api/chat.ts`, `api/briefing.ts`, `api/secretary.ts`, `api/walmart.ts`, `api/calendar-sync.ts`, `api/data-write.ts`) and `src/lib/sync.ts` pulls/realtime against owner-only item leaks.
+- Verified A4, A10, A17 (PGlite RLS + server read filtering), A21, and A25 (`api/_hermesApply.test.ts` + 7 related suites, 80/80 passing).

@@ -4,11 +4,13 @@
  */
 import { supabaseRestUrl, supabaseServiceHeaders } from './_db.js';
 import type {
+  HermesActionRow,
   HermesCircuitRow,
   HermesMemberSettingsRow,
   HermesModelCallRow,
   HermesObservationRow,
   HermesSettingsRow,
+  HermesSharedListRow,
   HermesSourceCursorRow,
   HermesSourceRow,
 } from './_hermesTypes.js';
@@ -234,4 +236,69 @@ export async function dbGetDailyTokenUsage(householdId: string, sinceIso: string
     total += (r.input_tokens ?? 0) + (r.output_tokens ?? 0);
   }
   return total;
+}
+
+export async function dbFamilyDataRemoveItem(
+  householdId: string,
+  key: string,
+  itemId: string,
+): Promise<unknown[]> {
+  const res = await fetch(supabaseRestUrl('rpc/family_data_remove_item'), {
+    method: 'POST',
+    headers: supabaseServiceHeaders(),
+    body: JSON.stringify({
+      p_household_id: householdId,
+      p_key: key,
+      p_item_id: itemId,
+    }),
+  });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '');
+    throw new Error(`dbFamilyDataRemoveItem failed: ${res.status} ${detail}`);
+  }
+  return (await res.json()) as unknown[];
+}
+
+export async function dbInsertHermesAction(
+  row: Omit<HermesActionRow, 'id' | 'created_at' | 'updated_at'>,
+): Promise<HermesActionRow> {
+  const res = await fetch(supabaseRestUrl('hermes_actions'), {
+    method: 'POST',
+    headers: supabaseServiceHeaders({ Prefer: 'return=representation' }),
+    body: JSON.stringify(row),
+  });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '');
+    throw new Error(`dbInsertHermesAction failed: ${res.status} ${detail}`);
+  }
+  const rows = (await res.json()) as HermesActionRow[];
+  return rows[0];
+}
+
+export async function dbUpdateHermesAction(
+  actionId: string,
+  patch: Partial<Pick<HermesActionRow, 'decision' | 'verified' | 'visibility' | 'shared_at' | 'shared_by' | 'undo_payload' | 'target_key' | 'target_item_id'>>,
+): Promise<HermesActionRow | null> {
+  const res = await fetch(
+    supabaseRestUrl(`hermes_actions?id=eq.${encodeURIComponent(actionId)}`),
+    {
+      method: 'PATCH',
+      headers: supabaseServiceHeaders({ Prefer: 'return=representation' }),
+      body: JSON.stringify(patch),
+    },
+  );
+  if (!res.ok) throw new Error(`dbUpdateHermesAction failed: ${res.status}`);
+  const rows = (await res.json()) as HermesActionRow[];
+  return rows[0] ?? null;
+}
+
+export async function dbInsertHermesSharedList(
+  row: Omit<HermesSharedListRow, 'id' | 'created_at'>,
+): Promise<void> {
+  const res = await fetch(supabaseRestUrl('hermes_shared_lists'), {
+    method: 'POST',
+    headers: supabaseServiceHeaders({ Prefer: 'resolution=ignore-duplicates' }),
+    body: JSON.stringify(row),
+  });
+  if (!res.ok) throw new Error(`dbInsertHermesSharedList failed: ${res.status}`);
 }
