@@ -593,11 +593,11 @@ grant select on public.hermes_circuit to authenticated;
 grant select on public.hermes_shared_lists to authenticated;
 
 revoke all on function public.hermes_can_see(uuid, uuid, text) from public;
-revoke all on function public.hermes_purge_raw(uuid) from public;
-revoke all on function public.family_data_merge_item(jsonb, jsonb) from public;
-revoke all on function public.family_data_upsert_item(uuid, text, jsonb, uuid) from public;
-revoke all on function public.hermes_settings_for_new_household() from public;
-revoke all on function public.hermes_member_settings_for_new_member() from public;
+revoke execute on function public.hermes_purge_raw(uuid) from public, anon, authenticated;
+revoke execute on function public.family_data_merge_item(jsonb, jsonb) from public, anon, authenticated;
+revoke execute on function public.family_data_upsert_item(uuid, text, jsonb, uuid) from public, anon, authenticated;
+revoke execute on function public.hermes_settings_for_new_household() from public, anon, authenticated;
+revoke execute on function public.hermes_member_settings_for_new_member() from public, anon, authenticated;
 
 grant execute on function public.hermes_page_open(text, text) to authenticated;
 grant execute on function public.hermes_can_see(uuid, uuid, text) to authenticated;
