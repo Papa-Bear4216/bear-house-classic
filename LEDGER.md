@@ -61,3 +61,9 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 **Metrics:** Gitar code reviewer · tokens `not metered` · wall time `not metered` · 4 files
 - Routed Hermes source cursor writes through `hermes_upsert_source_cursor`, whose new migration RPC targets the null-aware expression index and updates existing cursors.
 - Added a PGlite regression test for repeated household-level cursor writes. Validation could not run in this environment because terminal commands returned `NOT AVAILABLE`.
+
+## 2026-12-08 — Gitar — Hermes Pickups Phase 1 PR 5: Preserve combining marks in claims
+**Metrics:** Gitar code reviewer · tokens `not metered` · wall time `not metered` · 3 files
+- Preserved Unicode combining marks during claim normalization so distinct non-Latin claims remain distinct, with a regression assertion for Arabic diacritics.
+
+
