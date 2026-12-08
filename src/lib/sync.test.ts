@@ -136,6 +136,44 @@ describe('pushToCloud write serialization', () => {
     expect(getSyncConflicts()).toEqual([]);
   });
 
+  it('keeps a server add when realtime updates the merge base during an in-flight push', async () => {
+    const base = [{ id: 't1', title: 'TEST Soccer practice', updatedAt: 1 }];
+    const local = [{ id: 't1', title: 'TEST Soccer practice moved', updatedAt: 2 }];
+    const dentist = { id: 't2', title: 'TEST Dentist', updatedAt: 3 };
+    const server = [base[0], dentist];
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ ok: true, updatedAt: 'T1' }), { status: 200 }),
+    ));
+    expect(await pushToCloud('household_tasks', base)).toBe(true);
+
+    realtime.on.mockReturnValue({ subscribe: () => ({}) });
+    const dispose = subscribeToRealtime('household-1');
+    const handleUpdate = realtime.on.mock.lastCall![2];
+    const conflict = deferred<Response>();
+    const calls: any[] = [];
+    vi.stubGlobal('fetch', vi.fn().mockImplementation((_url, opts) => {
+      calls.push(JSON.parse(opts.body));
+      return calls.length === 1
+        ? conflict.promise
+        : Promise.resolve(new Response(JSON.stringify({ ok: true, updatedAt: 'T3' }), { status: 200 }));
+    }));
+
+    const push = pushToCloud('household_tasks', local);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(calls).toHaveLength(1);
+
+    handleUpdate({ new: { key: 'household_tasks', value: server, updated_at: 'T2' } });
+    conflict.resolve(new Response(JSON.stringify({
+      error: 'Version conflict', current: server, currentUpdatedAt: 'T2',
+    }), { status: 409 }));
+
+    expect(await push).toBe(true);
+    dispose();
+    expect(calls[1].value).toEqual([local[0], dentist]);
+    expect(JSON.parse(localStorage.getItem('household_tasks')!)).toEqual([local[0], dentist]);
+  });
+
   it('retries a mergeable 409 only once, then adopts the newer server array', async () => {
     const base = [{ id: 't1', title: 'TEST Soccer practice', updatedAt: 1 }];
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(

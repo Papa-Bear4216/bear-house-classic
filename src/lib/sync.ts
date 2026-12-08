@@ -511,7 +511,8 @@ function pushToCloudInHousehold(key: string, value: unknown, householdId: string
     queuedValue.set(scope, value);
     return inFlight;
   }
-  const run = doPush(key, value, householdId).then(async (result) => {
+  const startBase = householdId && MERGEABLE_ARRAY_KEYS.has(key) ? baseForPush(householdId, key) : undefined;
+  const run = doPush(key, value, householdId, 0, undefined, startBase).then(async (result) => {
     pending.delete(scope);
     if (queuedValue.has(scope)) {
       // A newer edit arrived while this push was in flight — send it next;
@@ -556,6 +557,7 @@ async function doPush(
   householdId: string | null = currentHouseholdId,
   attempt = 0,
   expectedOverride?: string,
+  startBase?: unknown[],
 ): Promise<PushResult> {
   if (!syncEnabled || !householdId || currentHouseholdId !== householdId) return { ok: false, retryable: true };
 
@@ -593,7 +595,7 @@ async function doPush(
         && isIdBearingArray(value)
         && isIdBearingArray(serverValue)
       ) {
-        const { merged, conflicts } = mergeIdArrays(baseForPush(householdId, key), value, serverValue);
+        const { merged, conflicts } = mergeIdArrays(startBase ?? baseForPush(householdId, key), value, serverValue);
         recordSyncConflicts(householdId, key, conflicts);
         if (arraysEqual(merged, serverValue)) {
           if (currentHouseholdId === householdId) {
@@ -608,7 +610,7 @@ async function doPush(
           localStorage.setItem(key, JSON.stringify(merged));
           notifyListeners(key);
         }
-        return doPush(key, merged, householdId, attempt + 1, serverUpdatedAt);
+        return doPush(key, merged, householdId, attempt + 1, serverUpdatedAt, startBase);
       }
       if (serverValue !== undefined && currentHouseholdId === householdId) {
         localStorage.setItem(key, JSON.stringify(serverValue));
