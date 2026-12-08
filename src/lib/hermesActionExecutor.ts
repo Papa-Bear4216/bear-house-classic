@@ -6,44 +6,98 @@ import { runGenericAction, setMealPlanAction } from '@/lib/hermesActions';
 import { getAccessToken } from '@/lib/householdAuth';
 import { apiUrl } from '@/lib/api';
 import { addHermesMemory, supersedeClosestMemory } from '@/lib/hermesMemory';
-import { parseDateInput } from '@/lib/familyos';
+import { changedFields, findNearMatch } from '@/lib/hermesDedupe';
+import { runHouseholdBatch } from '@/lib/hermesBatch';
+import { formatLiveHouseholdData } from '@/lib/hermesLiveData';
+import { loadRoutines } from '@/lib/routines';
+import { inferDateFromText, parseHouseholdDate, upcomingWeekdays } from '@/lib/householdDates';
+import { isDayName, isMealType, planMealShopping } from '@/lib/mealShopping';
 
-/** Tasks store dueDate as an end-of-day timestamp; the model sends YYYY-MM-DD or an ISO string. */
-export function toDueTimestamp(value: unknown): number | null {
+/** Noon in America/Chicago on the calendar day the model named. */
+export function toDueTimestamp(value: unknown, now = Date.now()): number | null {
   if (typeof value === 'number' && Number.isFinite(value)) return value;
-  if (typeof value !== 'string' || !value.trim()) return null;
-  const day = /^(\d{4}-\d{2}-\d{2})/.exec(value.trim());
-  if (day) return parseDateInput(day[1]);
-  const ts = Date.parse(value);
-  return Number.isFinite(ts) ? ts : null;
+  return parseHouseholdDate(value, now)?.noonTs ?? null;
 }
 
-export type ActionType = 'addTask'|'completeTask'|'uncompleteTask'|'deleteTask'|'addShopping'|'completeShoppingItem'|'addBill'|'markBillPaid'|'addAppointment'|'addPromise'|'completePromise'|'logEmotion'|'updateMemory'|'clearWeekMeals'|'setMealPlan'|'genericAction'|'markMealCooked'|'addCarMaintenanceEntry'|'controlDevice'|'discoverSmartHome'|'notifyPerson'|'manageMember';
+function taskDue(text: string, explicit: unknown): { ts: number | null; label: string } {
+  const parsed = parseHouseholdDate(explicit) ?? (explicit == null || explicit === '' ? inferDateFromText(text) : null);
+  return { ts: parsed?.noonTs ?? null, label: parsed?.date ?? '' };
+}
+
+function confirmIds(key: string, ids: string[]): boolean {
+  const rows = loadJSON<{ id?: string }[]>(key, []);
+  return ids.every((id) => rows.some((row) => row.id === id));
+}
+
+export type ActionType = 'addTask'|'completeTask'|'uncompleteTask'|'deleteTask'|'updateTask'|'addShopping'|'completeShoppingItem'|'updateShopping'|'addBill'|'markBillPaid'|'updateBill'|'addAppointment'|'updateAppointment'|'addPromise'|'completePromise'|'logEmotion'|'updateMemory'|'clearWeekMeals'|'setMealPlan'|'planMeals'|'addMealsToShopping'|'saveHouseholdBatch'|'queryHousehold'|'genericAction'|'markMealCooked'|'addCarMaintenanceEntry'|'controlDevice'|'discoverSmartHome'|'notifyPerson'|'manageMember';
 export interface ActionParams extends Record<string, any> {}
 export interface Action { type: ActionType; params: ActionParams }
+export interface ActionResult { result: string; ok: boolean; kind?: 'write' | 'read' | 'report' }
 export async function executeAction(
   action: Action,
   defaultPerson: string,
   householdMembers: { id: string; name: string; role: string }[],
   currentMemberId?: string,
-): Promise<{ result: string; ok: boolean }> {
+  options?: { allowMoney?: boolean },
+): Promise<ActionResult> {
+  const allowMoney = options?.allowMoney !== false;
   try {
     const p = action.params;
 
     // ── Tasks ──────────────────────────────────────────────────────────────
     if (action.type === 'addTask') {
       const tasks = loadJSON<any[]>(KEYS.tasks, []);
+      const text = String(p.text || 'Untitled task');
+      const due = taskDue(text, p.dueDate);
+      const open = tasks.filter((task) => !task.completed && !task.deletedAt);
+      const existing = findNearMatch(open, text, (task) => String(task.text || ''));
+      if (existing) {
+        const provided: Record<string, unknown> = {};
+        if (p.person) provided.person = p.person;
+        if (p.priority) provided.priority = p.priority;
+        if (p.category) provided.category = p.category;
+        if (p.dueDate || (!existing.dueDate && due.ts)) provided.dueDate = due.ts;
+        const patch = changedFields(existing, provided);
+        if (!Object.keys(patch).length) {
+          return { result: `Already on the list: "${existing.text}"`, ok: true, kind: 'report' };
+        }
+        const next = tasks.map((task) => task.id === existing.id ? { ...task, ...patch } : task);
+        saveJSON(KEYS.tasks, next);
+        if (!confirmIds(KEYS.tasks, [existing.id])) return { result: `Could not update task "${existing.text}"`, ok: false };
+        return { result: `Updated existing task "${existing.text}"${patch.dueDate && due.label ? ` due ${due.label}` : ''}`, ok: true, kind: 'report' };
+      }
       const task = {
         id: uid(), createdAt: Date.now(), completed: false, source: 'hermes',
-        text: p.text || 'Untitled task',
+        text,
         person: p.person || defaultPerson,
         priority: p.priority || 'Medium',
         category: p.category || 'General',
-        dueEstimate: p.dueEstimate || 'No Deadline',
-        dueDate: toDueTimestamp(p.dueDate),
+        dueEstimate: p.dueEstimate || (due.ts ? 'This Week' : 'No Deadline'),
+        dueDate: due.ts,
       };
       saveJSON(KEYS.tasks, [task, ...tasks]);
-      return { result: `Added task: "${task.text}" for ${task.person}`, ok: true };
+      if (!confirmIds(KEYS.tasks, [task.id])) return { result: `Task "${task.text}" did not save`, ok: false };
+      return { result: `Added task: "${task.text}" for ${task.person}${due.label ? ` due ${due.label}` : ''}`, ok: true };
+    }
+
+    if (action.type === 'updateTask') {
+      const tasks = loadJSON<any[]>(KEYS.tasks, []);
+      const match = String(p.match || '');
+      const idx = tasks.findIndex((task) => task.id === p.id || (match && findNearMatch([task], match, (row) => String(row.text || ''))));
+      if (idx < 0) return { result: `No task matching "${p.match || p.id}"`, ok: false };
+      const due = p.dueDate ? taskDue(String(tasks[idx].text || ''), p.dueDate) : null;
+      const patch = changedFields(tasks[idx], {
+        ...(p.text ? { text: p.text } : {}),
+        ...(p.person ? { person: p.person } : {}),
+        ...(p.priority ? { priority: p.priority } : {}),
+        ...(p.category ? { category: p.category } : {}),
+        ...(due?.ts ? { dueDate: due.ts } : {}),
+      });
+      if (!Object.keys(patch).length) return { result: `Task "${tasks[idx].text}" already matches that`, ok: true, kind: 'report' };
+      tasks[idx] = { ...tasks[idx], ...patch };
+      saveJSON(KEYS.tasks, tasks);
+      if (!confirmIds(KEYS.tasks, [tasks[idx].id])) return { result: `Could not update task "${tasks[idx].text}"`, ok: false };
+      return { result: `Updated task "${tasks[idx].text}"${due?.label ? ` due ${due.label}` : ''}`, ok: true };
     }
 
     if (action.type === 'completeTask') {
@@ -78,15 +132,49 @@ export async function executeAction(
     // ── Shopping ───────────────────────────────────────────────────────────
     if (action.type === 'addShopping') {
       const items = loadJSON<any[]>('familyos_shopping', []);
+      const name = String(p.name || 'Unknown item');
+      const open = items.filter((item) => !item.completed && !item.deletedAt);
+      const existing = findNearMatch(open, name, (item) => String(item.name || ''));
+      if (existing) {
+        const patch = changedFields(existing, {
+          ...(p.quantity ? { quantity: String(p.quantity) } : {}),
+          ...(p.assignedTo ? { assignedTo: p.assignedTo } : {}),
+        });
+        if (!Object.keys(patch).length) {
+          return { result: `Already on the shopping list: "${existing.name}"`, ok: true, kind: 'report' };
+        }
+        const next = items.map((item) => item.id === existing.id ? { ...item, ...patch } : item);
+        saveJSON('familyos_shopping', next);
+        if (!confirmIds('familyos_shopping', [existing.id])) return { result: `Could not update shopping item "${existing.name}"`, ok: false };
+        return { result: `Updated existing shopping item "${existing.name}"`, ok: true, kind: 'report' };
+      }
       const item = {
         id: uid(), createdAt: Date.now(), completed: false, source: 'hermes',
-        name: p.name || 'Unknown item',
-        category: normalizeShoppingCategory(p.category, typeof p.name === 'string' ? p.name : ''),
+        name,
+        category: normalizeShoppingCategory(p.category, name),
         quantity: p.quantity || '1',
         assignedTo: p.assignedTo || 'General',
       };
       saveJSON('familyos_shopping', [item, ...items]);
+      if (!confirmIds('familyos_shopping', [item.id])) return { result: `Shopping item "${item.name}" did not save`, ok: false };
       return { result: `Added to shopping: "${item.name}" ×${item.quantity}`, ok: true };
+    }
+
+    if (action.type === 'updateShopping') {
+      const items = loadJSON<any[]>('familyos_shopping', []);
+      const match = String(p.match || '');
+      const idx = items.findIndex((item) => !item.completed && (item.id === p.id || (match && findNearMatch([item], match, (row) => String(row.name || '')))));
+      if (idx < 0) return { result: `Shopping item not found: "${p.match || p.id}"`, ok: false };
+      const patch = changedFields(items[idx], {
+        ...(p.name ? { name: p.name } : {}),
+        ...(p.quantity ? { quantity: String(p.quantity) } : {}),
+        ...(p.assignedTo ? { assignedTo: p.assignedTo } : {}),
+      });
+      if (!Object.keys(patch).length) return { result: `Shopping item "${items[idx].name}" already matches that`, ok: true, kind: 'report' };
+      items[idx] = { ...items[idx], ...patch };
+      saveJSON('familyos_shopping', items);
+      if (!confirmIds('familyos_shopping', [items[idx].id])) return { result: `Could not update "${items[idx].name}"`, ok: false };
+      return { result: `Updated shopping item "${items[idx].name}"`, ok: true };
     }
 
     if (action.type === 'completeShoppingItem') {
@@ -101,17 +189,58 @@ export async function executeAction(
 
     // ── Bills ──────────────────────────────────────────────────────────────
     if (action.type === 'addBill') {
+      if (!allowMoney) return { result: 'Permission denied (admin required)', ok: false };
       const bills = loadJSON<any[]>('familyos_bills', []);
+      const name = String(p.name || 'Unnamed bill');
+      const amount = typeof p.amount === 'number' ? p.amount : Number.parseFloat(p.amount) || 0;
+      const due = parseHouseholdDate(p.dueDate) ?? inferDateFromText(name);
+      const open = bills.filter((bill) => !bill.paid && !bill.deletedAt);
+      const existing = findNearMatch(open, name, (bill) => String(bill.name || ''));
+      if (existing) {
+        const patch = changedFields(existing, {
+          amount,
+          ...(due ? { dueDate: due.noonTs } : {}),
+          ...(typeof p.recurring === 'boolean' ? { recurring: p.recurring } : {}),
+        });
+        if (!Object.keys(patch).length) return { result: `Already tracking bill "${existing.name}"`, ok: true, kind: 'report' };
+        const next = bills.map((bill) => bill.id === existing.id ? { ...bill, ...patch } : bill);
+        saveJSON('familyos_bills', next);
+        if (!confirmIds('familyos_bills', [existing.id])) return { result: `Could not update bill "${existing.name}"`, ok: false };
+        return { result: `Updated existing bill "${existing.name}"${due ? ` due ${due.date}` : ''}`, ok: true, kind: 'report' };
+      }
       const bill = {
         id: uid(), createdAt: Date.now(), paid: false, source: 'hermes',
-        name: p.name || 'Unnamed bill',
-        amount: typeof p.amount === 'number' ? p.amount : Number.parseFloat(p.amount) || 0,
-        dueDate: p.dueDate || null,
+        name,
+        amount,
+        dueDate: due?.noonTs ?? null,
         recurring: p.recurring || false,
         category: p.category || 'General',
       };
       saveJSON('familyos_bills', [bill, ...bills]);
-      return { result: `Added bill: "${bill.name}" $${bill.amount}`, ok: true };
+      if (!confirmIds('familyos_bills', [bill.id])) return { result: `Bill "${bill.name}" did not save`, ok: false };
+      return { result: `Added bill: "${bill.name}" $${bill.amount}${due ? ` due ${due.date}` : ''}`, ok: true };
+    }
+
+    if (action.type === 'updateBill') {
+      if (!allowMoney) return { result: 'Permission denied (admin required)', ok: false };
+      const bills = loadJSON<any[]>('familyos_bills', []);
+      const match = String(p.match || '');
+      const idx = bills.findIndex((bill) => bill.id === p.id || (match && findNearMatch([bill], match, (row) => String(row.name || ''))));
+      if (idx < 0) return { result: `Bill not found: "${p.match || p.id}"`, ok: false };
+      const due = p.dueDate ? parseHouseholdDate(p.dueDate) : null;
+      const amount = p.amount == null ? undefined : (typeof p.amount === 'number' ? p.amount : Number.parseFloat(p.amount));
+      const patch = changedFields(bills[idx], {
+        ...(p.name ? { name: p.name } : {}),
+        ...(amount != null && Number.isFinite(amount) ? { amount } : {}),
+        ...(due ? { dueDate: due.noonTs } : {}),
+        ...(typeof p.recurring === 'boolean' ? { recurring: p.recurring } : {}),
+        ...(p.category ? { category: p.category } : {}),
+      });
+      if (!Object.keys(patch).length) return { result: `Bill "${bills[idx].name}" already matches that`, ok: true, kind: 'report' };
+      bills[idx] = { ...bills[idx], ...patch };
+      saveJSON('familyos_bills', bills);
+      if (!confirmIds('familyos_bills', [bills[idx].id])) return { result: `Could not update bill "${bills[idx].name}"`, ok: false };
+      return { result: `Updated bill "${bills[idx].name}"${due ? ` due ${due.date}` : ''}`, ok: true };
     }
 
     if (action.type === 'markBillPaid') {
@@ -127,17 +256,70 @@ export async function executeAction(
     // ── Appointments ───────────────────────────────────────────────────────
     if (action.type === 'addAppointment') {
       const appts = loadJSON<any[]>('familyos_appointments', []);
+      const title = String(p.title || p.type || 'Appointment');
+      const parsed = parseHouseholdDate(p.date) ?? inferDateFromText(`${title} ${p.notes || ''} ${p.time || ''}`);
+      const time = p.time ? String(p.time) : (parsed?.time || '');
+      const open = appts.filter((appt) => !appt.deletedAt);
+      const sameDay = open.filter((appt) => {
+        if (!parsed?.date) return true;
+        const existing = parseHouseholdDate(appt.date)?.date;
+        return !existing || existing === parsed.date;
+      });
+      const existing = findNearMatch(sameDay, title, (appt) => String(appt.title || appt.type || ''));
+      if (existing) {
+        const patch = changedFields(existing, {
+          ...(parsed?.date ? { date: parsed.date, dateTs: parsed.noonTs } : {}),
+          ...(time ? { time } : {}),
+          ...(p.person ? { person: p.person } : {}),
+          ...(p.notes ? { notes: p.notes } : {}),
+          ...(p.doctor ? { doctor: p.doctor } : {}),
+        });
+        if (!Object.keys(patch).length) {
+          return { result: `Already on the calendar: "${existing.title || existing.type}"`, ok: true, kind: 'report' };
+        }
+        const next = appts.map((appt) => appt.id === existing.id ? { ...appt, ...patch } : appt);
+        saveJSON('familyos_appointments', next);
+        if (!confirmIds('familyos_appointments', [existing.id])) return { result: `Could not update appointment "${title}"`, ok: false };
+        return { result: `Updated existing appointment "${title}"${parsed?.date ? ` on ${parsed.date}` : ''}${time ? ` at ${time}` : ''}`, ok: true, kind: 'report' };
+      }
       const appt = {
         id: uid(), createdAt: Date.now(), source: 'hermes',
         person: p.person || defaultPerson,
-        title: p.title || p.type || 'Appointment',
+        title,
         type: p.type || 'General',
         doctor: p.doctor || '',
-        date: p.date ? new Date(p.date).getTime() : null,
+        date: parsed?.date ?? null,
+        dateTs: parsed?.noonTs ?? null,
+        time,
         notes: p.notes || '',
       };
       saveJSON('familyos_appointments', [appt, ...appts]);
-      return { result: `Added appointment: "${appt.title}" for ${appt.person}`, ok: true };
+      if (!confirmIds('familyos_appointments', [appt.id])) return { result: `Appointment "${appt.title}" did not save`, ok: false };
+      return { result: `Added appointment: "${appt.title}" for ${appt.person}${parsed?.date ? ` on ${parsed.date}` : ''}${time ? ` at ${time}` : ''}`, ok: true };
+    }
+
+    if (action.type === 'updateAppointment') {
+      const appts = loadJSON<any[]>('familyos_appointments', []);
+      const match = String(p.match || '');
+      const idx = appts.findIndex((appt) => appt.id === p.id || (match && findNearMatch([appt], match, (row) => String(row.title || row.type || ''))));
+      if (idx < 0) return { result: `Appointment not found: "${p.match || p.id}"`, ok: false };
+      const parsed = p.date ? parseHouseholdDate(p.date) : null;
+      const time = p.time ? String(p.time) : (parsed?.time || '');
+      const patch = changedFields(appts[idx], {
+        ...(p.title ? { title: p.title } : {}),
+        ...(p.person ? { person: p.person } : {}),
+        ...(p.type ? { type: p.type } : {}),
+        ...(p.doctor ? { doctor: p.doctor } : {}),
+        ...(p.notes ? { notes: p.notes } : {}),
+        ...(parsed ? { date: parsed.date, dateTs: parsed.noonTs } : {}),
+        ...(time ? { time } : {}),
+      });
+      if (!Object.keys(patch).length) return { result: `Appointment "${appts[idx].title || appts[idx].type}" already matches that`, ok: true, kind: 'report' };
+      appts[idx] = { ...appts[idx], ...patch };
+      saveJSON('familyos_appointments', appts);
+      if (!confirmIds('familyos_appointments', [appts[idx].id])) return { result: `Could not update appointment`, ok: false };
+      const when = parsed?.date || appts[idx].date || '';
+      return { result: `Updated appointment "${appts[idx].title || appts[idx].type}"${when ? ` on ${when}` : ''}${time ? ` at ${time}` : ''}`, ok: true };
     }
 
     // ── Promises ───────────────────────────────────────────────────────────
@@ -147,7 +329,7 @@ export async function executeAction(
         id: uid(), createdAt: Date.now(), completed: false, source: 'hermes',
         person: p.person || defaultPerson,
         text: p.text || 'Unnamed promise',
-        dueDate: p.dueDate ? new Date(p.dueDate).getTime() : null,
+        dueDate: parseHouseholdDate(p.dueDate)?.noonTs ?? (p.dueDate ? inferDateFromText(String(p.text || ''))?.noonTs ?? null : null),
         priority: p.priority || 'Medium',
       };
       saveJSON(KEYS.promises, [promise, ...promises]);
@@ -185,10 +367,88 @@ export async function executeAction(
     }
 
     if (action.type === 'setMealPlan') {
-      return setMealPlanAction(p.day, p.meal, p.name, p.cook, {
+      const saved = setMealPlanAction(p.day, p.meal, p.name, p.cook, {
         description: p.description, time: p.time, difficulty: p.difficulty,
         servings: p.servings, ingredients: p.ingredients, steps: p.steps,
       });
+      if (!saved.ok) return saved;
+      const plan = loadJSON<WeekPlan>(MEALS_STORAGE_KEY, defaultPlan());
+      if (plan[p.day as Day]?.[p.meal as MealType] !== p.name) return { result: `Meal "${p.name}" did not save`, ok: false };
+      return saved;
+    }
+
+    if (action.type === 'planMeals') {
+      const meals = Array.isArray(p.meals) ? p.meals : [];
+      if (!meals.length) return { result: 'No meals were provided', ok: false };
+      const notes: string[] = [];
+      let savedCount = 0;
+      for (const meal of meals) {
+        if (!meal || typeof meal !== 'object') { notes.push('Skipped a meal with no details'); continue; }
+        const row = meal as Record<string, unknown>;
+        const day = String(row.day || '');
+        const slot = String(row.meal || '');
+        const name = String(row.name || '').trim();
+        if (!isDayName(day) || !isMealType(slot) || !name) { notes.push(`Could not plan "${name || 'untitled'}"`); continue; }
+        const saved = setMealPlanAction(day, slot, name, row.cook ? String(row.cook) : undefined, {
+          servings: typeof row.servings === 'number' ? row.servings : undefined,
+          ingredients: Array.isArray(row.ingredients) ? row.ingredients as { name: string; quantity: number; unit: string }[] : undefined,
+          steps: Array.isArray(row.steps) ? row.steps.map((step) => String(step)) : undefined,
+        });
+        notes.push(saved.ok ? saved.result : `Failed: ${saved.result}`);
+        if (saved.ok) savedCount += 1;
+      }
+      if (p.shop && savedCount > 0) {
+        const days = [...new Set(meals.map((meal: any) => String(meal?.day || '')).filter(isDayName))];
+        const shop = planMealShopping(loadJSON(MEALS_STORAGE_KEY, defaultPlan()), loadPantry(), loadJSON('familyos_shopping', []), days, uid);
+        if (shop.next) saveJSON('familyos_shopping', shop.next);
+        notes.push(shop.report.summary);
+      }
+      const ok = savedCount === meals.length;
+      return { result: notes.join('. '), ok, kind: 'report' };
+    }
+
+    if (action.type === 'addMealsToShopping') {
+      const named = Array.isArray(p.days) ? p.days.map((day: unknown) => String(day)).filter(isDayName) : [];
+      const count = typeof p.dayCount === 'number' ? p.dayCount : 3;
+      const days = named.length ? named : upcomingWeekdays(count);
+      const shop = planMealShopping(loadJSON(MEALS_STORAGE_KEY, defaultPlan()), loadPantry(), loadJSON('familyos_shopping', []), days, uid);
+      if (shop.next) {
+        saveJSON('familyos_shopping', shop.next);
+        const ids = shop.next.map((row) => String(row.id || '')).filter(Boolean);
+        if (!confirmIds('familyos_shopping', ids.slice(0, shop.report.added.length))) {
+          return { result: 'Shopping list did not save', ok: false };
+        }
+      }
+      return { result: shop.report.summary, ok: true, kind: 'report' };
+    }
+
+    if (action.type === 'saveHouseholdBatch') {
+      const report = runHouseholdBatch(p, { allowMoney, defaultPerson });
+      return { result: report.result, ok: report.ok, kind: 'report' };
+    }
+
+    if (action.type === 'queryHousehold') {
+      const domain = String(p.domain || '');
+      const money = allowMoney;
+      const text = formatLiveHouseholdData({
+        tasks: domain === 'tasks' ? loadJSON(KEYS.tasks, []) : undefined,
+        shopping: domain === 'shopping' ? loadJSON('familyos_shopping', []) : undefined,
+        appointments: domain === 'appointments' ? loadJSON('familyos_appointments', []) : undefined,
+        promises: domain === 'promises' ? loadJSON(KEYS.promises, []) : undefined,
+        meals: domain === 'meals' ? loadJSON(MEALS_STORAGE_KEY, defaultPlan()) : undefined,
+        routines: domain === 'routines' ? loadRoutines() : undefined,
+        bills: domain === 'bills' && money ? loadJSON('familyos_bills', []) : undefined,
+        pantry: domain === 'pantry' ? loadPantry() : undefined,
+        kidsActivities: domain === 'activities' ? loadJSON('familyos_activities_kids', []) : undefined,
+        activities: domain === 'activities' ? loadJSON(KEYS.activities, []) : undefined,
+        homework: domain === 'homework' ? loadJSON('familyos_homework', []) : undefined,
+        includeMoney: money && domain === 'bills',
+      });
+      if (!['tasks', 'shopping', 'meals', 'pantry', 'bills', 'appointments', 'routines', 'activities', 'promises', 'homework'].includes(domain)) {
+        return { result: `Unknown list "${domain}"`, ok: false };
+      }
+      if (domain === 'bills' && !money) return { result: 'Bills are not available to this account', ok: false };
+      return { result: text, ok: true, kind: 'read' };
     }
 
     if (action.type === 'markMealCooked') {

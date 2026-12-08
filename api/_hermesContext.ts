@@ -3,6 +3,8 @@ import { HERMES_SYSTEM_PROMPT } from './_aiModels.js';
 import { HERMES_TOOLS, type ToolDefinition } from './_hermesTools.js';
 import { APP_MAP_DIGEST, MOUNTED_SURFACES } from './_appMap.js';
 import { HERMES_SNAPSHOT_KEYS } from './_familyKeys.js';
+import { formatLiveHouseholdData } from '../src/lib/hermesLiveData.js';
+import { formatChicagoToday } from '../src/lib/householdDates.js';
 
 export interface HermesContextInput {
   householdId: string;
@@ -46,37 +48,43 @@ export function formatHermesSnapshot(data: {
   shopping?: unknown;
   appointments?: unknown;
   promises?: unknown;
+  meals?: unknown;
+  routines?: unknown;
+  bills?: unknown;
+  pantry?: unknown;
+  kidsActivities?: unknown;
+  activities?: unknown;
 }, now = new Date()): string {
-  const rows = (value: unknown): any[] => Array.isArray(value) ? value : [];
-  const today = now.toISOString().slice(0, 10);
-  const openTasks = rows(data.tasks).filter((task) => !task.completed);
-  const high = openTasks.filter((task) => task.priority === 'High').slice(0, 8);
-  const medium = openTasks.filter((task) => task.priority === 'Medium').slice(0, 5);
-  const low = openTasks.filter((task) => task.priority === 'Low');
-  const shopping = rows(data.shopping).filter((item) => !item.completed);
-  const appointments = rows(data.appointments)
-    .filter((item) => !item.date || item.date >= today)
-    .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')))
-    .slice(0, 6);
-  const promises = rows(data.promises).filter((promise) => !promise.completed);
-  return [
-    `OPEN TASKS (${openTasks.length} total, showing ${high.length + medium.length} by priority; ${low.length} Low not shown):`,
-    `HIGH: ${high.map((task) => `[${String(task.id || '').slice(-4)}] "${task.text || ''}" → ${task.person || ''}`).join(' | ') || 'none'}`,
-    `MEDIUM: ${medium.map((task) => `[${String(task.id || '').slice(-4)}] "${task.text || ''}" → ${task.person || ''}`).join(' | ') || 'none'}`,
-    `SHOPPING (${shopping.length} items, showing first ${Math.min(shopping.length, 10)}): ${shopping.slice(0, 10).map((item) => `${item.name || ''} ×${item.quantity || 1}`).join(', ') || 'empty'}`,
-    `APPOINTMENTS (${appointments.length} upcoming shown): ${appointments.map((item) => `${item.person || ''}: ${item.title || item.type || ''}`).join(' | ') || 'none'}`,
-    `OPEN PROMISES (${promises.length} total, showing ${Math.min(promises.length, 6)}): ${promises.slice(0, 6).map((promise) => `${promise.person || ''}: "${promise.text || ''}"`).join(' | ') || 'none'}`,
-  ].join('\n');
+  return formatLiveHouseholdData({
+    ...data,
+    routines: data.routines ?? [],
+    pantry: data.pantry ?? [],
+    kidsActivities: data.kidsActivities ?? [],
+    activities: data.activities ?? [],
+    includeMoney: true,
+  }, now.getTime());
 }
 
-async function loadServerSnapshot(householdId: string): Promise<string> {
-  const [tasks, shopping, appointments, promises] = await Promise.all([
-    dbGet(HERMES_SNAPSHOT_KEYS.tasks, householdId),
-    dbGet(HERMES_SNAPSHOT_KEYS.shopping, householdId),
-    dbGet(HERMES_SNAPSHOT_KEYS.appointments, householdId),
-    dbGet(HERMES_SNAPSHOT_KEYS.promises, householdId),
+async function loadServerSnapshot(householdId: string, includeMoney: boolean): Promise<string> {
+  const keys = HERMES_SNAPSHOT_KEYS;
+  const [tasks, shopping, appointments, promises, meals, routines, bills, pantry, kidsActivities, activities] = await Promise.all([
+    dbGet(keys.tasks, householdId),
+    dbGet(keys.shopping, householdId),
+    dbGet(keys.appointments, householdId),
+    dbGet(keys.promises, householdId),
+    dbGet(keys.meals, householdId),
+    dbGet(keys.routines, householdId),
+    includeMoney ? dbGet(keys.bills, householdId) : Promise.resolve(undefined),
+    dbGet(keys.pantry, householdId),
+    dbGet(keys.kidsActivities, householdId),
+    dbGet(keys.activities, householdId),
   ]);
-  return formatHermesSnapshot({ tasks, shopping, appointments, promises });
+  return formatLiveHouseholdData({
+    tasks, shopping, appointments, promises, meals, routines,
+    bills: includeMoney ? bills : undefined,
+    pantry, kidsActivities, activities,
+    includeMoney,
+  });
 }
 
 export async function buildHermesContext(input: HermesContextInput): Promise<HermesContext> {
@@ -98,7 +106,7 @@ export async function buildHermesContext(input: HermesContextInput): Promise<Her
   const [members, memories, serverSnapshot] = await Promise.all([
     dbGetHouseholdMembersByHouseholdId(input.householdId).catch(() => []),
     isAdmin ? dbGetHouseholdMemory(input.householdId).catch(() => []) : Promise.resolve([]),
-    input.clientSnapshot ? Promise.resolve('') : loadServerSnapshot(input.householdId).catch(() => ''),
+    input.clientSnapshot ? Promise.resolve('') : loadServerSnapshot(input.householdId, isAdmin).catch(() => ''),
   ]);
   const memberBlock = members.length
     ? `HOUSEHOLD MEMBERS (name and role): ${members.map((member) => `${member.name} (${member.role})`).join(', ')}`
@@ -117,8 +125,20 @@ export async function buildHermesContext(input: HermesContextInput): Promise<Her
     `You are speaking through: ${input.surface}.`,
     input.currentModule ? `The user is currently looking at: ${input.currentModule}.` : '',
     `Model this turn: ${input.modelId}. Tools: ${input.toolsDegraded ? 'degraded; text only' : tools.length ? 'available' : 'not enabled on this request'}.`,
+    `Today in America/Chicago: ${formatChicagoToday()}.`,
+    'If asked what model you are running on, answer from "Model this turn" and do not substitute a different model.',
     'If asked what you can do, answer only from the role-scoped capability list below.',
   ].filter(Boolean).join('\n');
+  const truthRules = [
+    '═══ TRUTH RULES ═══',
+    'Only mention tasks, shopping items, meals, routines, bills, appointments, and activities that appear in the live data. If it is not listed, say you do not see it. Never invent chores or items.',
+    'When you call a tool, also write the answer to the user\'s question in your text. Do not answer with a tool call alone.',
+    'Do not say a record was saved, added, updated, or completed. The app checks each write and appends a verified summary of what saved and what failed.',
+    'A list of several items goes in one saveHouseholdBatch call so none are dropped. To fill recipes and shop them, call planMeals with ingredients and shop:true.',
+    'Copy every date the user states into a dueDate or date field as YYYY-MM-DD, using Today in America/Chicago for "tomorrow" and weekdays.',
+    'To change a bill or appointment after it is saved, call updateBill or updateAppointment. Do not add a second copy.',
+    'If a task, shopping item, or activity is already listed, the app updates or skips it instead of duplicating it.',
+  ].join('\n');
   const neutralHint = input.neutralMode && !isChild
     ? '[Hermes Neutral Co-Parent Mode Active]\nUse brief, informative, friendly, firm language focused on child logistics. Remove blame and do not take sides.'
     : '';
@@ -133,6 +153,7 @@ export async function buildHermesContext(input: HermesContextInput): Promise<Her
       memberBlock,
       safeSnapshot,
       memoryBlock,
+      truthRules,
       buildCapabilityManifest(tools),
       neutralHint,
       childHint,
@@ -143,7 +164,9 @@ export async function buildHermesContext(input: HermesContextInput): Promise<Her
 }
 
 const NON_ADMIN_ALLOWED_TOOLS = new Set([
-  'addTask', 'completeTask', 'uncompleteTask', 'deleteTask',
-  'addShopping', 'completeShoppingItem', 'addAppointment', 'addPromise',
+  'addTask', 'completeTask', 'uncompleteTask', 'deleteTask', 'updateTask',
+  'addShopping', 'completeShoppingItem', 'updateShopping',
+  'addAppointment', 'updateAppointment', 'addPromise',
   'completePromise', 'logEmotion', 'genericAction', 'setMealPlan', 'markMealCooked',
+  'planMeals', 'addMealsToShopping', 'saveHouseholdBatch', 'queryHousehold',
 ]);

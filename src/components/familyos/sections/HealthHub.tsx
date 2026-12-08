@@ -26,6 +26,7 @@ interface Appointment {
   type: string;
   doctor: string;
   date: string;
+  time?: string;
   notes: string;
   createdAt: number;
   deletedAt?: number;
@@ -528,7 +529,7 @@ const ApptTab: React.FC<{ isAdm: boolean; people: string[] }> = ({ isAdm, people
               <div className="flex-1 min-w-0">
                 <div className="text-white text-sm font-medium">{a.type}</div>
                 <div className="text-cream-400/60 text-xs">{a.person}{a.doctor ? ` · ${a.doctor}` : ''}</div>
-                <div className="text-cream-400/60 text-xs">{a.date}{daysUntil === 0 ? ' · Today!' : daysUntil === 1 ? ' · Tomorrow' : daysUntil > 0 ? ` · ${daysUntil}d away` : ''}</div>
+                <div className="text-cream-400/60 text-xs">{a.date}{a.time ? ` ${a.time}` : ''}{daysUntil === 0 ? ' · Today!' : daysUntil === 1 ? ' · Tomorrow' : daysUntil > 0 ? ` · ${daysUntil}d away` : ''}</div>
                 {a.notes && <div className="text-cream-400/50 text-xs">{a.notes}</div>}
               </div>
               {isAdm && <button onClick={() => del(a.id)} className="text-cream-400/60 hover:text-rose-400 transition focus-ring"><Trash2 className="w-3.5 h-3.5" /></button>}

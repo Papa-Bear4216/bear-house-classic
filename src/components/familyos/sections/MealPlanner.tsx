@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import { Edit3, Check, X, ChefHat, Sparkles, Loader2, ClipboardList, ShoppingCart, ChevronDown, ChevronUp, Clock } from 'lucide-react';
-import { loadJSON, saveJSON, uid, KEYS, loadMemberPreferences, buildFoodPreferencePrompt, loadPantry, savePantry, calculateShortfall, decrementPantry } from '@/lib/familyos';
+import { loadJSON, saveJSON, uid, KEYS, loadMemberPreferences, buildFoodPreferencePrompt, loadPantry, savePantry, decrementPantry } from '@/lib/familyos';
 import { onSyncUpdate } from '@/lib/sync';
 import { useAppContext } from '@/contexts/AppContext';
 import { getAccessToken } from '@/lib/householdAuth';
@@ -8,6 +8,8 @@ import { apiUrl } from '@/lib/api';
 import { getColorCardStyle } from '@/lib/colorStyles';
 import { triggerConfetti } from '@/lib/confetti';
 import { DAYS, MEALS, MEALS_STORAGE_KEY, defaultPlan, applyMealCooked, type Day, type MealType, type WeekPlan } from './mealPlannerShared';
+import { applyWeekSuggestions, planMealShopping } from '@/lib/mealShopping';
+import { upcomingWeekdays } from '@/lib/householdDates';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -151,18 +153,17 @@ ${lines}
 
 Match each day's meals to that day's assigned cook's skill level — beginner/teen or child cooks get simple recipes, skilled/expert cooks can do more involved meals.
 
-Return ONLY valid JSON (no markdown):
+Return ONLY valid JSON (no markdown). Every meal is an object with a name AND an ingredients array:
 {
-  "Monday":    { "Breakfast": "meal name", "Lunch": "meal name", "Dinner": "meal name" },
-  "Tuesday":   { "Breakfast": "meal name", "Lunch": "meal name", "Dinner": "meal name" },
-  "Wednesday": { "Breakfast": "meal name", "Lunch": "meal name", "Dinner": "meal name" },
-  "Thursday":  { "Breakfast": "meal name", "Lunch": "meal name", "Dinner": "meal name" },
-  "Friday":    { "Breakfast": "meal name", "Lunch": "meal name", "Dinner": "meal name" },
-  "Saturday":  { "Breakfast": "meal name", "Lunch": "meal name", "Dinner": "meal name" },
-  "Sunday":    { "Breakfast": "meal name", "Lunch": "meal name", "Dinner": "meal name" }
+  "Monday": {
+    "Breakfast": { "name": "Oatmeal", "servings": 4, "ingredients": [{"name": "Oats", "quantity": 2, "unit": "cup"}] },
+    "Lunch": { "name": "Turkey wrap", "servings": 4, "ingredients": [{"name": "Tortillas", "quantity": 4, "unit": ""}] },
+    "Dinner": { "name": "Sheet pan chicken", "servings": 4, "ingredients": [{"name": "Chicken", "quantity": 2, "unit": "lb"}] }
+  }
 }
+Include Tuesday through Sunday in the same shape.
 
-Keep meal names short (2-4 words). Vary it — don't repeat meals. Make Monday dinner something special.`;
+Keep meal names short (2-4 words). Vary it — don't repeat meals. Make Monday dinner something special. Quantities are numbers. Include every ingredient the recipe needs.`;
 
   try {
     const token = await getAccessToken();
@@ -172,7 +173,7 @@ Keep meal names short (2-4 words). Vary it — don't repeat meals. Make Monday d
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: JSON.stringify({ prompt, maxTokens: 600 }),
+      body: JSON.stringify({ prompt, maxTokens: 4096 }),
     });
     if (!res.ok) return {};
     const data = await res.json();
@@ -196,20 +197,12 @@ function addCookingChore(meal: string, mealType: MealType, cook: string, day: Da
 }
 
 function addIngredientsToShopping(ingredients: { name: string; quantity: number; unit: string }[]) {
-  const pantryItems = loadPantry();
-  const shortfall = calculateShortfall(pantryItems, ingredients);
-  if (shortfall.length === 0) return 0;
-
-  const items = loadJSON<any[]>('familyos_shopping', []);
-  const existingNames = items.map((i: any) => (i.name || '').toLowerCase());
-  const newItems = shortfall
-    .filter((ing) => !existingNames.includes(ing.name.toLowerCase()))
-    .map((ing) => ({
-      id: uid(), createdAt: Date.now(), completed: false, source: 'meal_planner',
-      name: ing.name, category: 'Groceries', quantity: String(ing.quantity), assignedTo: 'General',
-    }));
-  if (newItems.length) saveJSON('familyos_shopping', [...newItems, ...items]);
-  return newItems.length;
+  const plan = defaultPlan();
+  plan.Monday.Dinner = 'Recipe';
+  plan.Monday.cookedIngredients = { Dinner: ingredients };
+  const shop = planMealShopping(plan, loadPantry(), loadJSON('familyos_shopping', []), ['Monday'], uid);
+  if (shop.next) saveJSON('familyos_shopping', shop.next);
+  return shop.report.added.length;
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -265,6 +258,7 @@ const MealPlanner: React.FC = () => {
   const [loading, setLoading] = useState<SuggestionKey | null>(null);
   const [expanded, setExpanded] = useState<SuggestionKey | null>(null);
   const [loadingWeek, setLoadingWeek] = useState(false);
+  const [shopDays, setShopDays] = useState(3);
   const [choreFeedback, setChoreFeedback] = useState<string | null>(null);
   const [shopFeedback, setShopFeedback] = useState<string | null>(null);
   const [servingsOverride, setServingsOverride] = useState<Record<SuggestionKey, number>>({});
@@ -353,15 +347,8 @@ const MealPlanner: React.FC = () => {
   const handleSuggestWeek = async () => {
     setLoadingWeek(true);
     const result = await suggestWholeWeek(plan, cookProfiles);
-    if (result) {
-      const next = { ...plan };
-      DAYS.forEach(day => {
-        const daySuggestions = result[day];
-        if (daySuggestions) {
-          next[day] = { ...next[day], ...daySuggestions };
-        }
-      });
-      save(next);
+    if (result && Object.keys(result).length) {
+      save(applyWeekSuggestions(plan, result));
     }
     setLoadingWeek(false);
   };
@@ -376,6 +363,14 @@ const MealPlanner: React.FC = () => {
     const n = addIngredientsToShopping(ingredients);
     setShopFeedback(n > 0 ? `${n} ingredient${n !== 1 ? 's' : ''} added to shopping list` : 'Pantry already covers this recipe — nothing added.');
     setTimeout(() => setShopFeedback(null), 2500);
+  };
+
+  const handleShopUpcoming = () => {
+    const days = upcomingWeekdays(shopDays);
+    const shop = planMealShopping(plan, loadPantry(), loadJSON('familyos_shopping', []), days, uid);
+    if (shop.next) saveJSON('familyos_shopping', shop.next);
+    setShopFeedback(shop.report.summary);
+    setTimeout(() => setShopFeedback(null), 5000);
   };
 
   const markCooked = (day: Day, meal: MealType) => {
@@ -413,14 +408,37 @@ const MealPlanner: React.FC = () => {
             Zero dinner paralysis. Smart AI recipes, pantry sync, and serving scaling.
           </p>
         </div>
-        <button
-          onClick={handleSuggestWeek}
-          disabled={loadingWeek}
-          className="flex items-center gap-2 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 disabled:opacity-50 text-white font-semibold text-xs sm:text-sm px-4 py-2.5 rounded-xl transition-all shadow-md shadow-purple-500/20 active:scale-95 shrink-0"
-        >
-          {loadingWeek ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-          Suggest Whole Week
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            onClick={handleSuggestWeek}
+            disabled={loadingWeek}
+            className="flex items-center gap-2 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 disabled:opacity-50 text-white font-semibold text-xs sm:text-sm px-4 py-2.5 rounded-xl transition-all shadow-md shadow-purple-500/20 active:scale-95"
+          >
+            {loadingWeek ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+            Suggest Whole Week
+          </button>
+          <label className="flex items-center gap-1.5 text-xs text-slate-300 bg-slate-900/70 border border-white/10 rounded-xl px-2 py-1.5">
+            Next
+            <select
+              aria-label="Days of meals to shop"
+              value={shopDays}
+              onChange={(event) => setShopDays(Number(event.target.value))}
+              className="bg-slate-950 border border-white/10 rounded-lg text-xs text-white px-1.5 py-1 outline-none"
+            >
+              {[1, 2, 3, 4, 5, 6, 7].map((count) => (
+                <option key={count} value={count}>{count}</option>
+              ))}
+            </select>
+            days
+          </label>
+          <button
+            onClick={handleShopUpcoming}
+            className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm px-4 py-2.5 rounded-xl transition-all"
+          >
+            <ShoppingCart className="w-4 h-4" />
+            Add to shopping
+          </button>
+        </div>
       </div>
 
       {/* Feedback toasts */}

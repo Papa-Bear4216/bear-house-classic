@@ -146,7 +146,8 @@ export const HERMES_TOOLS: ToolDefinition[] = [
         title: { type: 'string', description: 'Title or purpose of the appointment' },
         type: { type: 'string', description: 'Appointment type, e.g. Dentist, Vet, Meeting' },
         doctor: { type: 'string', description: 'Doctor or provider name if applicable' },
-        date: { type: 'string', description: 'Date and time or YYYY-MM-DD string' },
+        date: { type: 'string', description: 'Calendar day as YYYY-MM-DD in America/Chicago. Do not include a time here.' },
+        time: { type: 'string', description: 'Clock time as HH:mm in America/Chicago, 24-hour, if the user gave one.' },
         notes: { type: 'string', description: 'Optional appointment notes or location' },
       },
       required: ['person', 'title'],
@@ -255,6 +256,215 @@ export const HERMES_TOOLS: ToolDefinition[] = [
         },
       },
       required: ['day', 'meal', 'name'],
+    },
+  },
+  {
+    name: 'updateTask',
+    description: 'Change an existing task (due date, person, priority, or title). Use this instead of adding a second copy.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        match: { type: 'string', description: 'Partial title of the task to change' },
+        id: { type: 'string', description: 'Exact task id if known' },
+        text: { type: 'string', description: 'New title' },
+        person: { type: 'string' },
+        priority: { type: 'string', enum: ['High', 'Medium', 'Low'] },
+        dueDate: { type: 'string', description: 'New due day as YYYY-MM-DD in America/Chicago' },
+        category: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'updateShopping',
+    description: 'Change an existing shopping item (name or quantity) instead of adding a duplicate.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        match: { type: 'string', description: 'Partial name of the shopping item' },
+        id: { type: 'string' },
+        name: { type: 'string' },
+        quantity: { type: 'string' },
+        assignedTo: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'updateBill',
+    description: 'Change a saved bill, including its due date or amount. Use this when the user corrects a bill that is already tracked.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        match: { type: 'string', description: 'Partial bill name' },
+        id: { type: 'string' },
+        name: { type: 'string' },
+        amount: { type: 'number' },
+        dueDate: { type: 'string', description: 'New due day as YYYY-MM-DD in America/Chicago' },
+        recurring: { type: 'boolean' },
+        category: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'updateAppointment',
+    description: 'Change a saved appointment, including its day or time. Use this instead of adding a second appointment.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        match: { type: 'string', description: 'Partial title or type of the appointment' },
+        id: { type: 'string' },
+        title: { type: 'string' },
+        person: { type: 'string' },
+        date: { type: 'string', description: 'New day as YYYY-MM-DD in America/Chicago' },
+        time: { type: 'string', description: 'New time as HH:mm in America/Chicago' },
+        type: { type: 'string' },
+        doctor: { type: 'string' },
+        notes: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'saveHouseholdBatch',
+    description: 'Save every item from a brain dump in one write. Use this whenever the user lists more than one task, shopping item, bill, appointment, or activity. Each entry is saved, updated, or skipped when it duplicates something already listed. Do not claim they were saved.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        tasks: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              text: { type: 'string' },
+              person: { type: 'string' },
+              priority: { type: 'string' },
+              dueDate: { type: 'string', description: 'YYYY-MM-DD in America/Chicago' },
+              category: { type: 'string' },
+            },
+            required: ['text'],
+          },
+        },
+        shopping: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              name: { type: 'string' },
+              quantity: { type: 'string' },
+              category: { type: 'string' },
+              assignedTo: { type: 'string' },
+            },
+            required: ['name'],
+          },
+        },
+        bills: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              name: { type: 'string' },
+              amount: { type: 'number' },
+              dueDate: { type: 'string', description: 'YYYY-MM-DD in America/Chicago' },
+              recurring: { type: 'boolean' },
+            },
+            required: ['name', 'amount'],
+          },
+        },
+        appointments: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              person: { type: 'string' },
+              title: { type: 'string' },
+              date: { type: 'string', description: 'YYYY-MM-DD in America/Chicago' },
+              time: { type: 'string', description: 'HH:mm' },
+              notes: { type: 'string' },
+            },
+            required: ['title'],
+          },
+        },
+        activities: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              name: { type: 'string' },
+              kid: { type: 'string', description: 'Set when this is a Kids Corner activity' },
+              person: { type: 'string' },
+              day: { type: 'string' },
+              time: { type: 'string' },
+              location: { type: 'string' },
+            },
+            required: ['name'],
+          },
+        },
+      },
+    },
+  },
+  {
+    name: 'planMeals',
+    description: 'Set one or more meals, including ingredient lists. Pass shop:true to add only the ingredients that are missing or short in the pantry onto the shopping list, without duplicating items already on it. Use this for "fill in recipes and add what we need to the shopping list."',
+    input_schema: {
+      type: 'object',
+      properties: {
+        shop: { type: 'boolean', description: 'When true, add the pantry shortfall for these meals to the shopping list' },
+        meals: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              day: { type: 'string', enum: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] },
+              meal: { type: 'string', enum: ['Breakfast', 'Lunch', 'Dinner'] },
+              name: { type: 'string' },
+              cook: { type: 'string' },
+              servings: { type: 'number' },
+              ingredients: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    name: { type: 'string' },
+                    quantity: { type: 'number' },
+                    unit: { type: 'string' },
+                  },
+                  required: ['name'],
+                },
+              },
+              steps: { type: 'array', items: { type: 'string' } },
+            },
+            required: ['day', 'meal', 'name'],
+          },
+        },
+      },
+      required: ['meals'],
+    },
+  },
+  {
+    name: 'addMealsToShopping',
+    description: 'Add shopping-list items for meals already planned over a date range. Subtracts what the pantry already has and skips items already on the shopping list. Does not invent ingredients for meals that have no recipe.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        dayCount: { type: 'number', description: 'How many days from today in America/Chicago, including today. 1 to 7. Default 3.' },
+        days: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Weekday names to shop, such as ["Tuesday","Wednesday"]. Overrides dayCount.',
+        },
+      },
+    },
+  },
+  {
+    name: 'queryHousehold',
+    description: 'Read one household list in full when the live-data summary is not enough. Use this before naming items you have not seen.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        domain: {
+          type: 'string',
+          enum: ['tasks', 'shopping', 'meals', 'pantry', 'bills', 'appointments', 'routines', 'activities', 'promises', 'homework'],
+        },
+      },
+      required: ['domain'],
     },
   },
   {
@@ -380,8 +590,12 @@ export const ONE_OF_TOOL_FIELDS: Record<string, string[]> = {
   completeTask: ['match', 'id'],
   uncompleteTask: ['match', 'id'],
   deleteTask: ['match', 'id'],
+  updateTask: ['match', 'id'],
   completeShoppingItem: ['match', 'id'],
+  updateShopping: ['match', 'id'],
   markBillPaid: ['match', 'id'],
+  updateBill: ['match', 'id'],
+  updateAppointment: ['match', 'id'],
   completePromise: ['match', 'id'],
 };
 

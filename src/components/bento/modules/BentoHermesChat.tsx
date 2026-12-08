@@ -4,6 +4,8 @@ import { useAppContext } from '@/contexts/AppContext';
 import { getAccessToken } from '@/lib/householdAuth';
 import { apiUrl } from '@/lib/api';
 import { executeAction, type Action } from '@/lib/hermesActionExecutor';
+import { collectKnownLabels } from '@/lib/hermesKnownLabels';
+import { composeHermesReply, type ActionOutcome } from '@/lib/hermesTruth';
 import { buildSystemPrompt, extractClientSnapshot } from '@/lib/hermesPrompt';
 import {
   type TriadChatMessage,
@@ -160,41 +162,44 @@ export const BentoHermesChatExpanded: React.FC = () => {
         throw new Error(result.error || 'Failed to communicate with Hermes');
       }
 
-      const actionResults: string[] = [];
+      const outcomes: ActionOutcome[] = [];
       const isAdult = currentRole === 'admin' || currentRole === 'superadmin';
       const canControlDevices = currentUser?.canControlDevices ?? isAdult;
       const defaultPerson = currentUser?.name || householdMembers[0]?.name || 'General';
       for (const action of result.data?.actions || []) {
-        if (!isAdult && ['manageMember', 'notifyPerson', 'addBill', 'markBillPaid', 'clearWeekMeals'].includes(action.type)) {
-          actionResults.push(`Permission denied (admin required): ${action.type}`);
+        if (!isAdult && ['manageMember', 'notifyPerson', 'addBill', 'updateBill', 'markBillPaid', 'clearWeekMeals'].includes(action.type)) {
+          outcomes.push({ ok: false, result: `Permission denied (admin required): ${action.type}`, type: action.type });
+          continue;
+        }
+        if (!isAdult && action.type === 'queryHousehold' && action.params?.domain === 'bills') {
+          outcomes.push({ ok: false, result: 'Bills are not available to this account', type: action.type });
           continue;
         }
         if (!canControlDevices && ['controlDevice', 'discoverSmartHome'].includes(action.type)) {
-          actionResults.push(`Permission denied (smart home access required): ${action.type}`);
+          outcomes.push({ ok: false, result: `Permission denied (smart home access required): ${action.type}`, type: action.type });
           continue;
         }
         if (action.type === 'controlDevice' && ['unlock', 'open_cover'].includes(String(action.params?.service || ''))) {
           if (!window.confirm(`Hermes wants to ${String(action.params.service).replace('_', ' ')} ${action.params.entityId}. Confirm?`)) {
-            actionResults.push('Cancelled by user (security confirmation declined)');
+            outcomes.push({ ok: false, result: 'Cancelled by user (security confirmation declined)', type: action.type });
             continue;
           }
         }
         if (action.type === 'clearWeekMeals' || (action.type === 'genericAction' && action.params?.op === 'clear')) {
           const target = action.type === 'clearWeekMeals' ? 'the entire weekly meal plan' : `all items in ${action.params?.domain}`;
           if (!window.confirm(`Hermes wants to clear ${target}. Confirm?`)) {
-            actionResults.push('Cancelled by user (clear confirmation declined)');
+            outcomes.push({ ok: false, result: 'Cancelled by user (clear confirmation declined)', type: action.type });
             continue;
           }
         }
-        const { result: actionResult, ok } = await executeAction(action, defaultPerson, householdMembers, scope.memberId || undefined);
-        actionResults.push(`${ok ? 'Done' : 'Not completed'}: ${actionResult}`);
+        const { result: actionResult, ok, kind } = await executeAction(action, defaultPerson, householdMembers, scope.memberId || undefined, { allowMoney: isAdult });
+        outcomes.push({ ok, result: actionResult, type: action.type, kind });
       }
 
-      const replyText = [
-        result.data?.notice,
-        result.data?.text || result.rawText || "Got it! I've updated the household stream.",
-        ...actionResults,
-      ].filter(Boolean).join('\n\n');
+      const modelText = [result.data?.notice, result.data?.text || result.rawText].filter(Boolean).join('\n\n');
+      const replyText = composeHermesReply(modelText, outcomes, collectKnownLabels())
+        || modelText
+        || 'Hermes did not send a reply. Try again.';
       const assistantMsg: TriadChatMessage = {
         role: 'assistant',
         text: replyText,
