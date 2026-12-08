@@ -92,7 +92,7 @@ export function shortfallAgainstPantry(
 }
 
 function quantityText(item: IngredientLine): string {
-  const qty = Number.isInteger(item.quantity) ? String(item.quantity) : String(item.quantity);
+  const qty = String(item.quantity);
   return item.unit ? `${qty} ${item.unit}` : qty;
 }
 
