@@ -50,3 +50,9 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Added `supabase/migrations/20261208130000_hermes_phase1_upsert_validation.sql` so `family_data_upsert_item` routes first-write inserts through `family_data_merge_item(null, p_item)` (resolving Gitar's PR #81 edge-case suggestion) and re-asserts `revoke execute ... from public, anon, authenticated`.
 - Updated `supabase/tests/hermes_phase1_rls.sql` and `api/_hermesPhase1.test.ts` to verify null, non-object, missing-id, and blank-id rejections on new keys plus `authenticated` privilege denial in PGlite.
 - Fixed SonarCloud `typescript:S2871` in `src/lib/syncMerge.ts` (`canonical` now sorts object keys with `a.localeCompare(b)`).
+
+## 2026-12-08 — Antigravity (Gemini 4 Neon, High) — Hermes Pickups Phase 1 PR 4: Sources registry & ingestion
+**Metrics:** Gemini 4 Neon, high effort · tokens `not metered` · wall time `not metered` · 10 files
+- Added `SourcePlugin` registry in `api/_sources/` (`email.ts` wrapping `scanMemberGmailDetailed` with per-member `email_visibility` privacy, `houseChecks.ts` wrapping `daily-brain.ts`, `ingest.ts` for idempotent observation writes).
+- Added `GET /api/hermes-sources` (Edge route) and `api/_hermesDb.ts` service-role REST helpers using `supabaseRestUrl`/`supabaseServiceHeaders` from `api/_db.ts`.
+- Verified A2 (adding `testEcho` to `SOURCE_PLUGINS` exposes it in `GET /api/hermes-sources`) and A3 (double Gmail fixture ingestion produces 1 `hermes_observations` row in PGlite).
