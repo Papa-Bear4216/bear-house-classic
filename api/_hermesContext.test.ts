@@ -49,7 +49,7 @@ describe('buildHermesContext', () => {
     expect(context.system).toContain('Apples ×2');
     expect(context.system).toContain('Upcoming visit');
     expect(context.system).not.toContain('Old visit');
-    expect(dbGet).toHaveBeenCalledTimes(4);
+    expect(dbGet).toHaveBeenCalledTimes(10);
   });
 
   it('reports hidden low-priority tasks honestly in a server snapshot', () => {
@@ -58,7 +58,8 @@ describe('buildHermesContext', () => {
         ...Array.from({ length: 23 }, (_, i) => ({ id: `t${i}`, text: `Task ${i}`, priority: i < 9 ? 'High' : i < 14 ? 'Medium' : 'Low' })),
       ],
     }, new Date('2026-10-21T12:00:00Z'));
-    expect(snapshot).toContain('OPEN TASKS (23 total, showing 13 by priority; 9 Low not shown)');
+    expect(snapshot).toContain('OPEN TASKS (23 total, showing 23)');
+    expect(snapshot).toContain('Task 22');
   });
 
   it('builds household identity, roster, memory, and a manifest from executable tools', async () => {
@@ -136,7 +137,7 @@ describe('buildHermesContext', () => {
       ],
     }, new Date('2026-10-21T12:00:00Z'));
     const apptLine = snapshot.split('\n').find((line) => line.startsWith('APPOINTMENTS'));
-    expect(apptLine).toBe('APPOINTMENTS (2 upcoming shown): Mum: School pickup | Dad: Dentist');
+    expect(apptLine).toBe('APPOINTMENTS (2 upcoming shown): Mum: School pickup (2099-10-20) | Dad: Dentist (2099-10-22)');
     const promiseLine = snapshot.split('\n').find((line) => line.startsWith('OPEN PROMISES'));
     expect(promiseLine).toBe('OPEN PROMISES (1 total, showing 1): Dad: "Fix the fence"');
   });
@@ -147,6 +148,6 @@ describe('buildHermesContext', () => {
     expect(context.system).toContain('Lucy prefers her blue leash.');
     expect(context.memoryCount).toBe(1);
     // No client snapshot → the server snapshot was loaded from the DB.
-    expect(dbGet).toHaveBeenCalledTimes(4);
+    expect(dbGet).toHaveBeenCalledTimes(10);
   });
 });

@@ -2,6 +2,7 @@ import { useId } from 'react';
 import React, { useState, useEffect } from 'react';
 import { Plus, Trash2, CheckCircle2, RotateCcw, RefreshCw, Receipt, CreditCard, DollarSign } from 'lucide-react';
 import { loadJSON, saveJSON, uid, canDelete, dateInputValue, parseDateInput, nextRecurrence } from '@/lib/familyos';
+import { daysUntilChicago, dueSortValue, parseHouseholdDate } from '@/lib/householdDates';
 import { onSyncUpdate } from '@/lib/sync';
 import { useAppContext } from '@/contexts/AppContext';
 import { logActivity } from '@/lib/householdActivity';
@@ -14,7 +15,7 @@ interface Bill {
   id: string;
   name: string;
   amount: number;
-  dueDate: number | null;
+  dueDate: number | string | null;
   paid: boolean;
   recurring: boolean;
   createdAt: number;
@@ -82,7 +83,8 @@ const BillTracker: React.FC = () => {
     // Recurring bills default to a monthly cadence
     if (paying && bill?.recurring) {
       const now = Date.now();
-      const nextDueDate = bill.dueDate ? nextRecurrence(bill.dueDate, { type: 'monthly' }) : null;
+      const dueTs = typeof bill.dueDate === 'number' ? bill.dueDate : parseHouseholdDate(bill.dueDate)?.noonTs ?? null;
+      const nextDueDate = dueTs ? nextRecurrence(dueTs, { type: 'monthly' }) : null;
       const nextInstance: Bill = {
         id: uid(),
         name: bill.name,
@@ -110,8 +112,8 @@ const BillTracker: React.FC = () => {
 
   const getBadge = (bill: Bill) => {
     if (bill.paid) return { cls: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30', label: 'Paid' };
-    if (!bill.dueDate) return { cls: 'bg-slate-800 text-slate-400 border-slate-700/60', label: 'No due date' };
-    const days = Math.round((bill.dueDate - Date.now()) / 86400000);
+    const days = daysUntilChicago(bill.dueDate);
+    if (days == null) return { cls: 'bg-slate-800 text-slate-400 border-slate-700/60', label: 'No due date' };
     if (days < 0) return { cls: 'bg-rose-500/15 text-rose-300 border-rose-500/40 font-semibold animate-pulse', label: `${Math.abs(days)}d overdue` };
     if (days <= 3) return { cls: 'bg-amber-500/15 text-amber-300 border-amber-500/40 font-medium', label: `Due in ${days}d` };
     return { cls: 'bg-slate-800 text-slate-300 border-slate-700/60', label: `Due in ${days}d` };
@@ -123,8 +125,8 @@ const BillTracker: React.FC = () => {
   const unpaid = active
     .filter(b => !b.paid)
     .sort((a, b) => {
-      const aDue = a.dueDate ?? Infinity;
-      const bDue = b.dueDate ?? Infinity;
+      const aDue = dueSortValue(a.dueDate);
+      const bDue = dueSortValue(b.dueDate);
       if (aDue === bDue) return 0;
       return aDue < bDue ? -1 : 1;
     });

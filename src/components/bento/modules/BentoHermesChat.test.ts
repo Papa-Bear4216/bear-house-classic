@@ -175,9 +175,11 @@ describe('BentoHermesChatExpanded', () => {
     });
     expect(deps.executeAction).toHaveBeenCalledWith(
       { type: 'addTask', params: { text: 'Take out trash' } }, 'Michael',
-      expect.anything(), 'u1'
+      expect.anything(), 'u1', { allowMoney: true }
     );
-    expect(h.host.textContent).toContain('Done: Task added');
+    expect(h.host.textContent).toContain('Working on it.');
+    expect(h.host.textContent).toContain('Saved: Task added');
+    expect(h.host.textContent).not.toContain("I've updated the household stream");
   });
 
   it('denies admin actions for non-admin roles', async () => {

@@ -18,3 +18,10 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Pantry tabs kept only an exact category match (`Groceries` / `Household` / `School` / `Other`). Hermes stored `General` when the model omitted a category, and the tool enum offered `Personal` instead of `School`, so those rows never appeared. The Kitchen card counted `bought`, while the list uses `completed`.
 - Every unpurchased item now maps to one tab. Blank, `General`, or unknown labels use a keyword guess, otherwise Other. `Personal` maps to Household. Tab badges and the "to buy" count share that rule.
 - Claude and Gemini `addShopping` (and a shopping `genericAction`) sanitize the category onto a real tab before the client saves it. School replaced Personal in the tool enum. Aliases such as `groceries` or `Personal` are kept instead of dropping the action.
+
+## 2026-12-08 — Grok 4.7 (Cursor cloud) — Hermes verifies writes and shops from the meal plan
+**Metrics:** Grok 4.7, high effort · tokens `not metered` · wall time `not metered` · 32 files
+- Hermes claimed success from its own sentence. The chat now keeps the model's real answer and appends a verified summary from the write result and a local readback. Empty tool-only replies (Claude and Gemini) get one text follow-up so a question still gets answered.
+- Live context lists open tasks, shopping, the week of meals, pantry, and Kids Corner routines, and tells Hermes to mention only items in that data. Quoted chores that are not in the data are stripped.
+- Meals can store ingredients (including Suggest Whole Week). Meal Planner "Add to shopping" and the `planMeals` / `addMealsToShopping` tools subtract the pantry and skip duplicates. New shopping writes still go through `normalizeShoppingCategory` from PR #76.
+- `updateBill`, `updateAppointment`, `updateTask`, and `updateShopping` edit saved records. Dates are America/Chicago calendar days, so bill badges are not "Due in NaNd" and date-only values do not shift back a day. Near-matches update or skip instead of duplicating. No database migration.

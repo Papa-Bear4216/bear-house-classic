@@ -83,8 +83,10 @@ describe('Hermes client prompt', () => {
 
     const prompt = buildSystemPrompt(family, 'Robin', 'admin');
     expect(prompt).toContain('Robin felt happy (5/5)');
-    expect(prompt).toContain('PANTRY LOW/OUT (1): Eggs (1doz)');
-    expect(prompt).not.toContain('Flour');
+    const low = prompt.split('\n').find((line) => line.startsWith('PANTRY LOW/OUT'));
+    expect(low).toContain('Eggs (1doz)');
+    expect(low).not.toContain('Flour');
+    expect(prompt).toContain('Flour (5 bag)');
     expect(prompt).toContain('Robin: Vitamin D (refill 2026-12-01)');
     expect(prompt).toContain('Abriana: Allergy med');
     expect(prompt).toContain('Abriana: Math - Worksheet 4 (due 2026-12-10)');

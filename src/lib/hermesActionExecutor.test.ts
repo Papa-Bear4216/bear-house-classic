@@ -4,15 +4,15 @@ import { apiUrl } from './api';
 import { MEALS_STORAGE_KEY, defaultPlan } from '@/components/familyos/sections/mealPlannerShared';
 import { CARS_STORAGE_KEY } from '@/components/familyos/sections/carMaintenanceKeys';
 import { executeAction, toDueTimestamp, type Action } from './hermesActionExecutor';
+import { calendarKeyFromUnknown } from './householdDates';
 
 vi.mock('./householdAuth', () => ({ getAccessToken: async () => 'test-token' }));
 vi.mock('./sync', () => ({ pushToCloud: async () => {} }));
 
 describe('toDueTimestamp', () => {
-  it('turns YYYY-MM-DD into end of that local day', () => {
+  it('turns YYYY-MM-DD into noon on that Chicago calendar day', () => {
     const ts = toDueTimestamp('2026-10-22')!;
-    const d = new Date(ts);
-    expect([d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours()]).toEqual([2026, 10, 22, 23]);
+    expect(calendarKeyFromUnknown(ts)).toBe('2026-10-22');
   });
   it('accepts ISO strings and numbers, rejects junk', () => {
     expect(toDueTimestamp('2026-10-22T09:00:00Z')).not.toBeNull();
@@ -149,7 +149,8 @@ describe('executeAction', () => {
     await expect(run('addAppointment', { type: 'Checkup' })).resolves.toMatchObject({ ok: true });
     const appts = loadJSON<any[]>('familyos_appointments', []);
     expect(appts).toHaveLength(2);
-    expect(appts[1]).toMatchObject({ title: 'Dentist', date: new Date('2026-12-25').getTime() });
+    expect(appts[1]).toMatchObject({ title: 'Dentist', date: '2026-12-25' });
+    expect(calendarKeyFromUnknown(appts[1].dateTs)).toBe('2026-12-25');
     expect(appts[0]).toMatchObject({ title: 'Checkup', date: null });
   });
 
@@ -330,6 +331,39 @@ describe('executeAction', () => {
     await expect(run('updateMemory', { memory: 'Someone likes tea', kind: 'correction', subject: 'Nobody' }))
       .resolves.toEqual({ ok: true, result: 'Memory saved' });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips a duplicate activity and updates a bill due date in Chicago', async () => {
+    await run('saveHouseholdBatch', {
+      activities: [{ name: 'TEST Soccer', kid: 'Alex', day: 'Saturday' }],
+    });
+    const again = await run('saveHouseholdBatch', {
+      activities: [{ name: 'test soccer', kid: 'Alex', day: 'Saturday' }],
+    });
+    expect(again.ok).toBe(true);
+    expect(again.result).toMatch(/Skipped 1 already listed/);
+    expect(loadJSON<any[]>('familyos_activities_kids', [])).toHaveLength(1);
+
+    await run('addBill', { name: 'Electric', amount: 80, dueDate: '2026-12-15' });
+    await run('updateBill', { match: 'Electric', dueDate: '2026-12-20' });
+    const bill = loadJSON<any[]>('familyos_bills', [])[0];
+    expect(calendarKeyFromUnknown(bill.dueDate)).toBe('2026-12-20');
+  });
+
+  it('saves every task in one brain dump and keeps the date from the sentence', async () => {
+    const saved = await run('saveHouseholdBatch', {
+      tasks: [
+        { text: 'Pack lunch' },
+        { text: 'Water plants on Friday' },
+        { text: 'Call the school' },
+      ],
+    });
+    expect(saved.ok).toBe(true);
+    const tasks = loadJSON<any[]>(KEYS.tasks, []);
+    expect(tasks).toHaveLength(3);
+    const plants = tasks.find((task) => task.text === 'Water plants on Friday');
+    expect(plants.dueDate).toEqual(expect.any(Number));
+    expect(calendarKeyFromUnknown(plants.dueDate)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
   it('rejects an unknown action type', async () => {

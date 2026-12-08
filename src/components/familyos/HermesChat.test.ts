@@ -149,7 +149,7 @@ describe('HermesChat', () => {
     await sendMessage('add a task');
     expect(deps.executeAction).toHaveBeenCalledWith(
       { type: 'addTask', params: { text: 'Take out trash' } }, 'Michael',
-      expect.anything(), 'u1'
+      expect.anything(), 'u1', { allowMoney: true }
     );
     expect(h.host.textContent).toContain('📋 Task added');
   });

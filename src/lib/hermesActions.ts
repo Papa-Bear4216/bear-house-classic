@@ -1,6 +1,8 @@
 import { loadJSON, saveJSON, uid } from './familyos';
 import { normalizeShoppingCategory } from '@/lib/shoppingCategories';
 import { MEALS_STORAGE_KEY } from '@/components/familyos/sections/mealPlannerShared';
+import { changedFields, findNearMatch } from './hermesDedupe';
+import { parseHouseholdDate } from './householdDates';
 
 export interface DomainSpec {
   domain: string;
@@ -56,6 +58,23 @@ export const DOMAIN_REGISTRY: DomainSpec[] = [
     fields: ['person', 'feeling', 'context', 'intensity', 'category'] },
 ];
 
+function normalizeDomainFields(domain: string, fields: Record<string, any>): Record<string, any> {
+  const out = { ...fields };
+  if ((domain === 'bills' || domain === 'promises') && out.dueDate != null && out.dueDate !== '') {
+    const parsed = parseHouseholdDate(out.dueDate);
+    if (parsed) out.dueDate = parsed.noonTs;
+  }
+  if (domain === 'appointments' && out.date != null && out.date !== '') {
+    const parsed = parseHouseholdDate(out.date);
+    if (parsed) {
+      out.date = parsed.date;
+      out.dateTs = parsed.noonTs;
+      if (parsed.time && !out.time) out.time = parsed.time;
+    }
+  }
+  return out;
+}
+
 function pick(obj: Record<string, any>, keys: string[]): Record<string, any> {
   const out: Record<string, any> = {};
   for (const k of keys) if (obj[k] !== undefined) out[k] = obj[k];
@@ -78,11 +97,34 @@ export function runGenericAction(
   const items = loadJSON<any[]>(spec.storageKey, []);
 
   if (op === 'add') {
-    const picked = pick(params, spec.fields);
+    const fields = normalizeDomainFields(spec.domain, pick(params, spec.fields));
     if (domain === 'shopping') {
-      picked.category = normalizeShoppingCategory(picked.category, String(picked.name || params.item || ''));
+      fields.category = normalizeShoppingCategory(fields.category, String(fields.name || params.item || ''));
     }
-    const item = { id: uid(), createdAt: Date.now(), source: 'hermes', ...picked };
+    const label = String(fields[spec.matchField] ?? fields.name ?? fields.title ?? fields.text ?? '');
+    const open = items.filter((item) => !item.completed && !item.deletedAt && !item.paid);
+    const existing = label ? findNearMatch(open, label, (item) => String(item[spec.matchField] ?? item.name ?? item.title ?? item.text ?? '')) : undefined;
+    if (existing && spec.domain !== 'appointments') {
+      const patch = changedFields(existing, fields);
+      if (!Object.keys(patch).length) {
+        return { result: `Already listed in ${spec.domain}: "${existing[spec.matchField] ?? existing.id}"`, ok: true };
+      }
+      const next = items.map((item) => item.id === existing.id ? { ...item, ...patch } : item);
+      saveJSON(spec.storageKey, next);
+      return { result: `Updated existing ${spec.domain}: "${existing[spec.matchField] ?? existing.id}"`, ok: true };
+    }
+    if (existing && spec.domain === 'appointments') {
+      const sameDay = !fields.date || parseHouseholdDate(existing.date)?.date === fields.date || !existing.date;
+      if (sameDay) {
+        const patch = changedFields(existing, fields);
+        if (!Object.keys(patch).length) {
+          return { result: `Already listed in appointments: "${existing.type ?? existing.id}"`, ok: true };
+        }
+        saveJSON(spec.storageKey, items.map((item) => item.id === existing.id ? { ...item, ...patch } : item));
+        return { result: `Updated existing appointment: "${existing.title || existing.type}"`, ok: true };
+      }
+    }
+    const item = { id: uid(), createdAt: Date.now(), source: 'hermes', ...fields };
     saveJSON(spec.storageKey, [item, ...items]);
     return { result: `Added to ${spec.domain}: "${item[spec.matchField] ?? item.id}"`, ok: true };
   }
@@ -110,7 +152,7 @@ export function runGenericAction(
   }
 
   // update
-  const patch = pick(params, spec.fields);
+  const patch = normalizeDomainFields(spec.domain, pick(params, spec.fields));
   if (domain === 'shopping' && Object.prototype.hasOwnProperty.call(patch, 'category')) {
     patch.category = normalizeShoppingCategory(patch.category, String(patch.name || items[idx].name || ''));
   }

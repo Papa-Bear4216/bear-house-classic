@@ -17,8 +17,32 @@ import { resolveHermesModel } from './_hermesRouting.js';
 import { coerceGeminiArgs, geminiThinkingConfig, toGeminiFunctionDeclarations } from './_geminiTools.js';
 import { claudeFailureText, geminiFailureText, GEMINI_KEY_MISSING } from './_providerErrors.js';
 import { isGeminiModel } from '../src/lib/hermesModels.js';
+import { stripUnverifiedClaims } from '../src/lib/hermesTruth.js';
 
 export { HERMES_SYSTEM_PROMPT } from './_aiModels.js';
+
+const TEXT_FOLLOWUP = [
+  'The previous draft returned tool calls and no answer the user can read.',
+  'Answer the latest user message in plain text, including which model you are if they asked.',
+  'Do not say any record was saved, added, updated, or completed. The app verifies writes separately.',
+  'Only mention household items that appear in the live data.',
+].join(' ');
+
+/** When a provider returns tools and no text, ask once more for the real answer. */
+export async function ensureAnswerText(
+  text: string,
+  actionCount: number,
+  refill: () => Promise<string>,
+): Promise<string> {
+  if (text.trim() || actionCount === 0) return text;
+  try {
+    const next = stripUnverifiedClaims(await refill());
+    return next.trim() || text;
+  } catch (err) {
+    console.warn('[chat] text follow-up failed', err instanceof Error ? err.message : err);
+    return text;
+  }
+}
 
 // --- Model catalog (verified 2026-09-25). Next model deprecation = edit here. ---
 // NOTE: these are now also exported from _aiModels.js as the single source of
@@ -37,15 +61,22 @@ export const NON_ADMIN_ALLOWED_TOOLS = new Set([
   'completeTask',
   'uncompleteTask',
   'deleteTask',
+  'updateTask',
   'addShopping',
   'completeShoppingItem',
+  'updateShopping',
   'addAppointment',
+  'updateAppointment',
   'addPromise',
   'completePromise',
   'logEmotion',
   'genericAction',
   'setMealPlan',
   'markMealCooked',
+  'planMeals',
+  'addMealsToShopping',
+  'saveHouseholdBatch',
+  'queryHousehold',
 ]);
 
 type ChatMessage = { role: string; content: string };
@@ -491,7 +522,14 @@ The current user is a child member of the family. Keep answers age-appropriate, 
           success: false,
         });
       }
-      const guardedC = guardUnbackedSuccess(text, { toolsOffered: !!(scopedTools && scopedTools.length), actionCount: actions.length, droppedActions });
+      const answered = wantJson ? text : await ensureAnswerText(text, actions.length, async () => {
+        const again = await callClaude(
+          messages, `${effectiveSystem}\n\n${TEXT_FOLLOWUP}`, anthropicKey, chosenModel,
+          Math.min(tokens, 1024), false, undefined, allowedTools, effectiveIsAdmin,
+        );
+        return again.text;
+      });
+      const guardedC = guardUnbackedSuccess(answered, { toolsOffered: !!(scopedTools && scopedTools.length), actionCount: actions.length, droppedActions });
       if (guardedC.guarded) console.warn('[chat] reply claimed success with no action; replaced');
       return j({
         text: guardedC.text,
@@ -556,7 +594,14 @@ The current user is a child member of the family. Keep answers age-appropriate, 
         success: usedGeminiFallback && !toolsDegraded && droppedActions === 0,
       });
     }
-    const guardedG = guardUnbackedSuccess(text, { toolsOffered: !!(scopedTools && scopedTools.length) && !toolsDegraded, actionCount: actions.length, droppedActions });
+    const answeredG = wantJson ? text : await ensureAnswerText(text, actions.length, async () => {
+      const again = await callGemini(
+        messages, `${effectiveSystem}\n\n${TEXT_FOLLOWUP}`, geminiKey!, geminiModel,
+        Math.min(tokens, 1024), false, undefined, allowedTools, effectiveIsAdmin,
+      );
+      return again.text;
+    });
+    const guardedG = guardUnbackedSuccess(answeredG, { toolsOffered: !!(scopedTools && scopedTools.length) && !toolsDegraded, actionCount: actions.length, droppedActions });
     if (guardedG.guarded) console.warn('[chat] gemini reply claimed success with no action; replaced');
     return j({
       text: guardedG.text,

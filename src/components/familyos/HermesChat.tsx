@@ -2,6 +2,8 @@ import { parseHermesReply } from '@/lib/hermesReply';
 import { hermesModelIdForTier, type HermesModelTier } from '@/lib/hermesModels';
 import { buildSystemPrompt, extractClientSnapshot } from '@/lib/hermesPrompt';
 import { executeAction, type Action, type ActionType } from '@/lib/hermesActionExecutor';
+import { collectKnownLabels } from '@/lib/hermesKnownLabels';
+import { composeHermesReply } from '@/lib/hermesTruth';
 import { useOptionalBentoGrid } from '@/components/bento/BentoGridContext';
 import React, { useState, useRef, useEffect } from 'react';
 import { X, Send, Loader2, Bot, ChevronDown, CheckCircle2, AlertCircle, Zap, Brain, Mic, MicOff, Volume2, VolumeX } from 'lucide-react';
@@ -24,6 +26,7 @@ import BiffToneCheckModal from './sections/BiffToneCheckModal';
 interface ExecutedAction extends Action {
   result: string;
   ok: boolean;
+  kind?: 'write' | 'read' | 'report';
 }
 
 interface Message {
@@ -84,15 +87,20 @@ async function callHermes(history: { role: string; content: string }[], househol
     let result: { text: string; actions?: Action[] };
     if (Array.isArray(data.actions)) {
       result = {
-        text: rawText || (data.toolsDegraded ? 'Hermes tools are temporarily degraded.' : 'Done.'),
+        text: rawText,
         actions: data.actions,
       };
     } else {
       const parsed = parseHermesReply<Action>(rawText);
       result = {
-        text: parsed.text || rawText || 'Done.',
+        text: parsed.text || rawText,
         actions: parsed.actions,
       };
+    }
+    if (!result.text && !(result.actions && result.actions.length)) {
+      result.text = data.toolsDegraded
+        ? 'Hermes tools are temporarily degraded.'
+        : 'Hermes did not send a reply. Try again.';
     }
 
     if (typeof data.notice === 'string' && data.notice.trim()) {
@@ -293,7 +301,7 @@ const HermesChat: React.FC = () => {
     const canControlDevices = currentUser?.canControlDevices ?? isAdult;
     try {
     for (const action of response.actions || []) {
-      if (!isAdult && (action.type === 'manageMember' || action.type === 'notifyPerson' || action.type === 'addBill' || action.type === 'markBillPaid' || action.type === 'clearWeekMeals')) {
+      if (!isAdult && (action.type === 'manageMember' || action.type === 'notifyPerson' || action.type === 'addBill' || action.type === 'updateBill' || action.type === 'markBillPaid' || action.type === 'clearWeekMeals' || (action.type === 'queryHousehold' && action.params?.domain === 'bills'))) {
         executed.push({ ...action, result: 'Permission denied (admin required)', ok: false });
         continue;
       }
@@ -331,8 +339,8 @@ const HermesChat: React.FC = () => {
           continue;
         }
       }
-      const { result, ok } = await executeAction(action, defaultPerson, householdMembers, currentUser?.id);
-      executed.push({ ...action, result, ok });
+      const { result, ok, kind } = await executeAction(action, defaultPerson, householdMembers, currentUser?.id, { allowMoney: isAdult });
+      executed.push({ ...action, result, ok, kind });
       // Update memory counter if memory was updated
       if (action.type === 'updateMemory') {
         setMemoryCount(cachedHermesMemory().length);
@@ -347,9 +355,10 @@ const HermesChat: React.FC = () => {
       });
     }
 
+    const reply = composeHermesReply(response.text, executed, collectKnownLabels());
     const assistantMsg: Message = {
       role: 'assistant',
-      text: response.text,
+      text: reply || response.text || 'Hermes did not send a reply. Try again.',
       ts: Date.now(),
       actions: executed.length ? executed : undefined,
     };
@@ -357,7 +366,7 @@ const HermesChat: React.FC = () => {
     setMessages(prev => [...prev, assistantMsg]);
     if (!open) setUnread(n => n + 1);
     if (voiceOutput) {
-      try { voice.speak(response.text); } catch { /* speaking is optional */ }
+      try { voice.speak(assistantMsg.text); } catch { /* speaking is optional */ }
     }
     } catch {
       setMessages(prev => [...prev, {

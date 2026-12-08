@@ -339,7 +339,7 @@ describe('POST /api/chat', () => {
 
     const sentBody = JSON.parse(vi.mocked(fetch).mock.calls[0][1]!.body as string);
     expect(Array.isArray(sentBody.tools)).toBe(true);
-    expect(sentBody.tools.length).toBe(22);
+    expect(sentBody.tools.length).toBe(30);
     const lastTool = sentBody.tools[sentBody.tools.length - 1];
     expect(lastTool.cache_control).toEqual({ type: 'ephemeral' });
     expect(sentBody.max_tokens).toBe(1024);
@@ -457,6 +457,48 @@ describe('POST /api/chat', () => {
     const body = await res.json();
     expect(body.actions).toHaveLength(1);
     expect(body.actions[0].type).toBe('completeTask');
+  });
+
+  it('keeps a real Claude answer when the tool call came back without text', async () => {
+    authed();
+    vi.mocked(fetch)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          content: [{ type: 'tool_use', id: 'toolu_q', name: 'addShopping', input: { name: 'milk' } }],
+          stop_reason: 'tool_use',
+        }),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ content: [{ type: 'text', text: 'You are running on Claude Haiku.' }] }),
+      } as Response);
+    const res = await handler(req({ prompt: 'what model are you running on, and add milk', enableTools: true }));
+    const body = await res.json();
+    expect(body.text).toContain('Claude Haiku');
+    expect(body.actions[0].type).toBe('addShopping');
+    expect(body.text).not.toMatch(/saved|added milk/i);
+  });
+
+  it('keeps a real Gemini answer when the tool call came back without text', async () => {
+    authed();
+    vi.mocked(fetch)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          candidates: [{ content: { parts: [{ functionCall: { name: 'addShopping', args: { name: 'milk' } } }] } }],
+        }),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          candidates: [{ content: { parts: [{ text: 'You are running on Gemini Flash.' }] } }],
+        }),
+      } as Response);
+    const res = await handler(req({ prompt: 'what model are you running on', model: 'gemini-3.6-flash', enableTools: true }));
+    const body = await res.json();
+    expect(body.text).toContain('Gemini Flash');
+    expect(body.actions[0].type).toBe('addShopping');
   });
 
   it('drops the last incomplete tool call when response is truncated by max_tokens', async () => {

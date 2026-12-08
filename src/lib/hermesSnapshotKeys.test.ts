@@ -9,6 +9,12 @@ describe('Hermes snapshot storage keys', () => {
       shopping: 'familyos_shopping',
       appointments: 'familyos_appointments',
       promises: KEYS.promises,
+      meals: 'familyos_meals',
+      routines: 'familyos_routines',
+      bills: 'familyos_bills',
+      pantry: 'familyos_pantry',
+      kidsActivities: 'familyos_activities_kids',
+      activities: KEYS.activities,
     });
   });
 });

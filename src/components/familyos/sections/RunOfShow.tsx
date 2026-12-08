@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { CalendarDays, Car, Receipt, AlertCircle, Plus } from 'lucide-react';
 import { loadJSON, saveJSON, uid } from '@/lib/familyos';
+import { dueSortValue, formatHouseholdDate } from '@/lib/householdDates';
 
 export default function RunOfShow() {
   const [appointments, setAppointments] = useState<any[]>(() => loadJSON('familyos_appointments', []));
@@ -11,15 +12,18 @@ export default function RunOfShow() {
   // Sort and filter logic
   const now = Date.now();
   const upcomingAppointments = appointments
-    .filter(a => a.date && a.date >= now - 86400000)
-    .sort((a, b) => a.date - b.date)
+    .filter(a => {
+      const when = dueSortValue(a.dateTs ?? a.date);
+      return Number.isFinite(when) && when < Number.POSITIVE_INFINITY && when >= now - 36 * 3600000;
+    })
+    .sort((a, b) => dueSortValue(a.dateTs ?? a.date) - dueSortValue(b.dateTs ?? b.date))
     .slice(0, 10);
 
   const unpaidBills = bills
     .filter(b => !b.paid)
     .sort((a, b) => {
-      const aDue = a.dueDate ?? Infinity;
-      const bDue = b.dueDate ?? Infinity;
+      const aDue = dueSortValue(a.dueDate);
+      const bDue = dueSortValue(b.dueDate);
       if (aDue === bDue) return 0;
       return aDue < bDue ? -1 : 1;
     });
@@ -75,7 +79,7 @@ export default function RunOfShow() {
                   <span className="text-white font-medium text-sm">{appt.title || appt.type}</span>
                   <div className="flex items-center gap-2 mt-1 text-xs text-slate-400">
                     <span className="px-1.5 py-0.5 bg-slate-800 rounded text-emerald-300">{appt.person}</span>
-                    <span>{new Date(appt.date).toLocaleDateString()} {new Date(appt.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                    <span>{formatHouseholdDate(appt.date) || 'Date not set'}{appt.time ? ` ${appt.time}` : ''}</span>
                   </div>
                   {appt.doctor && <span className="text-xs text-slate-500 mt-1">Location: {appt.doctor}</span>}
                 </div>
@@ -99,7 +103,7 @@ export default function RunOfShow() {
                   <div className="flex flex-col">
                     <span className="text-white font-medium text-sm">{bill.name}</span>
                     <span className="text-xs text-slate-400">
-                      Due: {bill.dueDate ? new Date(bill.dueDate).toLocaleDateString() : 'N/A'}
+                      Due: {formatHouseholdDate(bill.dueDate) || 'N/A'}
                     </span>
                   </div>
                   <span className="text-orange-300 font-bold text-sm">${bill.amount}</span>
