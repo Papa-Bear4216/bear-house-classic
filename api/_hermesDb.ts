@@ -4,7 +4,9 @@
  */
 import { supabaseRestUrl, supabaseServiceHeaders } from './_db.js';
 import type {
+  HermesCircuitRow,
   HermesMemberSettingsRow,
+  HermesModelCallRow,
   HermesObservationRow,
   HermesSettingsRow,
   HermesSourceCursorRow,
@@ -168,4 +170,68 @@ export async function dbFamilyDataUpsertItem(
     throw new Error(`dbFamilyDataUpsertItem failed: ${res.status} ${detail}`);
   }
   return (await res.json()) as unknown[];
+}
+
+export async function dbGetHermesCircuit(
+  householdId: string,
+  scope: string = 'pass',
+): Promise<HermesCircuitRow | null> {
+  const res = await fetch(
+    supabaseRestUrl(
+      `hermes_circuit?household_id=eq.${encodeURIComponent(householdId)}&scope=eq.${encodeURIComponent(scope)}&select=*&limit=1`,
+    ),
+    { headers: supabaseServiceHeaders() },
+  );
+  if (!res.ok) throw new Error(`dbGetHermesCircuit failed: ${res.status}`);
+  const rows = (await res.json()) as HermesCircuitRow[];
+  return rows[0] ?? null;
+}
+
+export async function dbUpsertHermesCircuit(row: {
+  household_id: string;
+  scope: string;
+  strikes: number;
+  open_until: string | null;
+  last_status: string | null;
+}): Promise<void> {
+  const res = await fetch(supabaseRestUrl('hermes_circuit'), {
+    method: 'POST',
+    headers: supabaseServiceHeaders({ Prefer: 'resolution=merge-duplicates' }),
+    body: JSON.stringify(row),
+  });
+  if (!res.ok) throw new Error(`dbUpsertHermesCircuit failed: ${res.status}`);
+}
+
+export async function dbInsertHermesModelCall(row: {
+  household_id: string;
+  run_id: string | null;
+  lane: string;
+  model: string;
+  status: string;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  token_source: 'reported' | 'estimated' | null;
+}): Promise<void> {
+  const res = await fetch(supabaseRestUrl('hermes_model_calls'), {
+    method: 'POST',
+    headers: supabaseServiceHeaders(),
+    body: JSON.stringify(row),
+  });
+  if (!res.ok) throw new Error(`dbInsertHermesModelCall failed: ${res.status}`);
+}
+
+export async function dbGetDailyTokenUsage(householdId: string, sinceIso: string): Promise<number> {
+  const res = await fetch(
+    supabaseRestUrl(
+      `hermes_model_calls?household_id=eq.${encodeURIComponent(householdId)}&created_at=gte.${encodeURIComponent(sinceIso)}&select=input_tokens,output_tokens`,
+    ),
+    { headers: supabaseServiceHeaders() },
+  );
+  if (!res.ok) throw new Error(`dbGetDailyTokenUsage failed: ${res.status}`);
+  const rows = (await res.json()) as Array<Pick<HermesModelCallRow, 'input_tokens' | 'output_tokens'>>;
+  let total = 0;
+  for (const r of rows) {
+    total += (r.input_tokens ?? 0) + (r.output_tokens ?? 0);
+  }
+  return total;
 }
