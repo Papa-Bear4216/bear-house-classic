@@ -10,9 +10,10 @@ export function utf8ByteLength(text: string): number {
  */
 export function normalizeClaim(text: string): string {
   return text
+    .normalize('NFKC')
     .toLowerCase()
     .replace(/[^\S\r\n]+/g, ' ')
-    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }

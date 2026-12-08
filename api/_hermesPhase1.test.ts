@@ -15,6 +15,7 @@ import {
 const root = resolve(import.meta.dirname, '..');
 const migration = readFileSync(resolve(root, 'supabase/migrations/20261208120000_hermes_pickups_phase1.sql'), 'utf8');
 const upsertValidationMigration = readFileSync(resolve(root, 'supabase/migrations/20261208130000_hermes_phase1_upsert_validation.sql'), 'utf8');
+const sourceCursorUpsertMigration = readFileSync(resolve(root, 'supabase/migrations/20261208140000_hermes_source_cursor_upsert.sql'), 'utf8');
 const rlsScript = readFileSync(resolve(root, 'supabase/tests/hermes_phase1_rls.sql'), 'utf8');
 
 const prelude = `
@@ -63,9 +64,37 @@ describe('Hermes phase 1 migration', () => {
     await db.exec(prelude);
     await db.exec(migration);
     await db.exec(upsertValidationMigration);
+    await db.exec(sourceCursorUpsertMigration);
     await db.exec(rlsScript);
     const actions = await db.query<{ n: number }>('select count(*)::int as n from public.hermes_actions');
     expect(actions.rows[0].n).toBe(4);
+    await db.close();
+  });
+
+  it('upserts a household-level source cursor through its expression-index identity', async () => {
+    const db = new PGlite();
+    await db.exec(prelude);
+    await db.exec(migration);
+    await db.exec(upsertValidationMigration);
+    await db.exec(sourceCursorUpsertMigration);
+    await db.exec(`
+      insert into public.households (id, name)
+      values ('11111111-1111-4111-8111-111111111111', 'Test household');
+      select public.hermes_upsert_source_cursor(
+        '11111111-1111-4111-8111-111111111111', 'email', null, 'cursor-1'
+      );
+      select public.hermes_upsert_source_cursor(
+        '11111111-1111-4111-8111-111111111111', 'email', null, 'cursor-2'
+      );
+    `);
+
+    const result = await db.query<{ n: number; cursor: string }>(`
+      select count(*)::int as n, max(cursor) as cursor
+      from public.hermes_source_cursors
+      where household_id = '11111111-1111-4111-8111-111111111111'
+        and source_key = 'email'
+    `);
+    expect(result.rows[0]).toEqual({ n: 1, cursor: 'cursor-2' });
     await db.close();
   });
 
