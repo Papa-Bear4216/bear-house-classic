@@ -14,6 +14,7 @@ import {
 
 const root = resolve(import.meta.dirname, '..');
 const migration = readFileSync(resolve(root, 'supabase/migrations/20261208120000_hermes_pickups_phase1.sql'), 'utf8');
+const upsertValidationMigration = readFileSync(resolve(root, 'supabase/migrations/20261208130000_hermes_phase1_upsert_validation.sql'), 'utf8');
 const rlsScript = readFileSync(resolve(root, 'supabase/tests/hermes_phase1_rls.sql'), 'utf8');
 
 const prelude = `
@@ -61,6 +62,7 @@ describe('Hermes phase 1 migration', () => {
     const db = new PGlite();
     await db.exec(prelude);
     await db.exec(migration);
+    await db.exec(upsertValidationMigration);
     await db.exec(rlsScript);
     const actions = await db.query<{ n: number }>('select count(*)::int as n from public.hermes_actions');
     expect(actions.rows[0].n).toBe(4);
