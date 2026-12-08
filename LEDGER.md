@@ -57,8 +57,8 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Added `GET /api/hermes-sources` (Edge route) and `api/_hermesDb.ts` service-role REST helpers using `supabaseRestUrl`/`supabaseServiceHeaders` from `api/_db.ts`.
 - Verified A2 (adding `testEcho` to `SOURCE_PLUGINS` exposes it in `GET /api/hermes-sources`) and A3 (double Gmail fixture ingestion produces 1 `hermes_observations` row in PGlite).
 
-
-
-
-
-
+## 2026-12-08 — Gitar — Hermes Pickups PR 10: hermes-actions API, morning digest, HermesPickupsCard
+**Metrics:** model/mode not exposed · tokens `not metered` · wall time `not metered` · 1 file (LEDGER.md)
+- Added `api/hermes-actions.ts` (GET with `?deliver=1`, POST undo/approve/reject/share), all filtered via `canMemberSeeAction`.
+- approve/reject return 409 unless `decision === 'proposal'`; pushDue requires a persisted digest id; share retargets `undo_payload.targetKey`.
+- A14 (live Gmail TEST appointment) still pending post-merge.
