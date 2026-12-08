@@ -90,10 +90,9 @@ export default async function handler(req: Request): Promise<Response> {
   // Optimistic concurrency: if the caller tells us what version it last saw,
   // reject the write when the row has moved on since then. This closes the
   // lost-update race (two devices editing the same key within the same
-  // push window) without attempting to merge the two edits — we only have
-  // whole-value blobs here, not deltas, so a real merge isn't possible. The
-  // loser gets a 409 and re-pulls the winner's value instead of silently
-  // clobbering it.
+  // push window). The route still compare-and-sets the whole value. For
+  // id-bearing arrays the browser merges on the 409 (src/lib/syncMerge.ts)
+  // and retries once; every other key adopts `current` and drops its edit.
   if (expectedUpdatedAt) {
     const currentRes = await fetch(
       `${SUPABASE_URL}/rest/v1/family_data?household_id=eq.${encodeURIComponent(householdId)}&key=eq.${encodeURIComponent(key)}&select=value,updated_at`,

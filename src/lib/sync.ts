@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { apiUrl } from './api';
+import { isIdBearingArray, mergeIdArrays, MERGEABLE_ARRAY_KEYS, type SyncMergeConflict } from './syncMerge';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string;
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
@@ -12,6 +13,119 @@ let householdGeneration = 0;
 const listeners: Set<(key: string) => void> = new Set();
 
 const knownVersions = new Map<string, string>();
+
+// Last acknowledged array for id-bearing keys, keyed by householdId:key.
+// This is the three-way-merge base. It stays put while a local edit is
+// queued so a later 409 can see what this device last agreed to.
+const ARRAY_BASES_KEY = 'sync_array_bases';
+const SYNC_CONFLICTS_KEY = 'sync_conflicts';
+const arrayBases = new Map<string, unknown[]>();
+
+function baseMapKey(householdId: string, key: string): string {
+  return `${householdId}:${key}`;
+}
+
+function persistArrayBases(): void {
+  try {
+    const payload = [...arrayBases.entries()];
+    if (payload.length) globalThis.localStorage?.setItem(ARRAY_BASES_KEY, JSON.stringify(payload));
+    else globalThis.localStorage?.removeItem(ARRAY_BASES_KEY);
+  } catch { /* storage unavailable */ }
+}
+
+function rememberArrayBase(householdId: string | null, key: string, value: unknown): void {
+  if (!householdId || !MERGEABLE_ARRAY_KEYS.has(key) || !isIdBearingArray(value)) return;
+  arrayBases.set(baseMapKey(householdId, key), value);
+  persistArrayBases();
+}
+
+function hydrateArrayBases(): void {
+  try {
+    const raw = globalThis.localStorage?.getItem(ARRAY_BASES_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return;
+    for (const entry of parsed) {
+      if (!Array.isArray(entry) || entry.length < 2) continue;
+      const [mapKey, value] = entry;
+      if (typeof mapKey === 'string' && isIdBearingArray(value)) arrayBases.set(mapKey, value);
+    }
+  } catch { /* ignore a corrupt cache */ }
+}
+
+hydrateArrayBases();
+
+export interface SyncConflictNote {
+  id: string;
+  at: string;
+  householdId: string;
+  key: string;
+  itemId: string;
+  local: unknown;
+  server: unknown;
+  resolution: 'server';
+  note: string;
+}
+
+function readConflictNotes(): SyncConflictNote[] {
+  try {
+    const raw = globalThis.localStorage?.getItem(SYNC_CONFLICTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((value): value is SyncConflictNote => {
+      if (!value || typeof value !== 'object') return false;
+      const note = value as SyncConflictNote;
+      return typeof note.id === 'string' && typeof note.householdId === 'string'
+        && typeof note.key === 'string' && typeof note.itemId === 'string'
+        && typeof note.note === 'string' && note.resolution === 'server';
+    });
+  } catch { return []; }
+}
+
+function recordSyncConflicts(householdId: string, key: string, conflicts: SyncMergeConflict[]): void {
+  if (!conflicts.length) return;
+  const existing = readConflictNotes();
+  const now = new Date().toISOString();
+  for (const conflict of conflicts) {
+    const localJson = JSON.stringify(conflict.local);
+    const already = existing.some((note) => note.householdId === householdId
+      && note.key === key && note.itemId === conflict.itemId && JSON.stringify(note.local) === localJson);
+    if (already) continue;
+    existing.push({
+      id: crypto.randomUUID(),
+      at: now,
+      householdId,
+      key,
+      itemId: conflict.itemId,
+      local: conflict.local,
+      server: conflict.server,
+      resolution: 'server',
+      note: `Both this device and the server changed item ${conflict.itemId} in ${key}. The server copy was kept. The local copy is saved here for review.`,
+    });
+  }
+  try {
+    globalThis.localStorage?.setItem(SYNC_CONFLICTS_KEY, JSON.stringify(existing.slice(-50)));
+  } catch { /* storage unavailable */ }
+  notifyListeners(key);
+}
+
+/** Review notes for id-array items this device lost to the server. */
+export function getSyncConflicts(): SyncConflictNote[] {
+  if (!currentHouseholdId) return [];
+  return readConflictNotes().filter((note) => note.householdId === currentHouseholdId);
+}
+
+function arraysEqual(a: unknown[], b: unknown[]): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+function baseForPush(householdId: string, key: string): unknown[] {
+  const queued = offlineQueue.find((item) => item.key === key && item.householdId === householdId);
+  if (queued?.base !== undefined && isIdBearingArray(queued.base)) return queued.base;
+  const stored = arrayBases.get(baseMapKey(householdId, key));
+  return isIdBearingArray(stored) ? stored : [];
+}
 
 export function onSyncUpdate(cb: (key: string) => void) {
   listeners.add(cb);
@@ -26,7 +140,14 @@ function notifyListeners(key: string) {
 // Writes that couldn't reach the server are held here and replayed on the
 // next 'online' event (or the next successful pull). Persisted to
 // localStorage so an edit made while offline survives a page reload.
-type QueuedWrite = { id: string; key: string; value: unknown; householdId: string | null };
+type QueuedWrite = {
+  id: string;
+  key: string;
+  value: unknown;
+  householdId: string | null;
+  /** Array this device had last agreed to, captured when the edit was first queued. */
+  base?: unknown;
+};
 const OFFLINE_DB_NAME = 'familyos-sync';
 const OFFLINE_STORE = 'writes';
 const OFFLINE_LS_KEY = 'sync_offline_queue';
@@ -61,6 +182,7 @@ export function purgeLocalHouseholdData(): void {
 /** Call on sign-out: drop the cache and the owner marker. */
 export function clearLocalHouseholdCache(): void {
   purgeLocalHouseholdData();
+  arrayBases.clear();
   try { globalThis.localStorage?.removeItem(DATA_OWNER_KEY); } catch { /* ignore */ }
 }
 const offlineQueue: QueuedWrite[] = readLocalQueue();
@@ -74,7 +196,14 @@ function queueId(key: string, householdId: string | null): string {
 function normalizeQueuedWrite(value: any): QueuedWrite | null {
   if (!value || typeof value.key !== 'string' || !value.key) return null;
   const householdId = typeof value.householdId === 'string' ? value.householdId : null;
-  return { id: queueId(value.key, householdId), key: value.key, value: value.value, householdId };
+  const queued: QueuedWrite = {
+    id: queueId(value.key, householdId),
+    key: value.key,
+    value: value.value,
+    householdId,
+  };
+  if (value.base !== undefined && MERGEABLE_ARRAY_KEYS.has(value.key)) queued.base = value.base;
+  return queued;
 }
 
 function readLocalSnapshot(): string | null {
@@ -249,8 +378,19 @@ export function getOfflineSyncStatus() {
 async function enqueueOfflineWrite(key: string, value: unknown, householdId: string | null) {
   await queueReady;
   const id = queueId(key, householdId);
-  const queued = { id, key, value, householdId };
   const idx = offlineQueue.findIndex(item => item.id === id);
+  const previous = idx >= 0 ? offlineQueue[idx] : undefined;
+  // Keep the base from the first queued edit. A later edit to the same key
+  // still has to merge against the last acknowledged server array.
+  const base = previous?.base !== undefined
+    ? previous.base
+    : (householdId && MERGEABLE_ARRAY_KEYS.has(key)
+      ? arrayBases.get(baseMapKey(householdId, key))
+      : undefined);
+  const queued: QueuedWrite = {
+    id, key, value, householdId,
+    ...(base !== undefined ? { base } : {}),
+  };
   if (idx >= 0) offlineQueue[idx] = queued;
   else offlineQueue.push(queued);
   await persistQueue();
@@ -312,6 +452,7 @@ export async function pullFromCloud(householdId: string): Promise<void> {
       currentHouseholdId = null;
       syncEnabled = false;
       knownVersions.clear();
+      arrayBases.clear();
     }
     await queueReady;
     // The cache belongs to a different household: wipe it before anything
@@ -341,6 +482,7 @@ export async function pullFromCloud(householdId: string): Promise<void> {
       if (isQueued(row.key, householdId)) continue;
       localStorage.setItem(row.key, JSON.stringify(row.value));
       if (row.updated_at) knownVersions.set(`${householdId}:${row.key}`, row.updated_at);
+      rememberArrayBase(householdId, row.key, row.value);
     }
     currentHouseholdId = householdId;
     syncEnabled = true;
@@ -369,7 +511,8 @@ function pushToCloudInHousehold(key: string, value: unknown, householdId: string
     queuedValue.set(scope, value);
     return inFlight;
   }
-  const run = doPush(key, value, householdId).then(async (result) => {
+  const startBase = householdId && MERGEABLE_ARRAY_KEYS.has(key) ? baseForPush(householdId, key) : undefined;
+  const run = doPush(key, value, householdId, 0, undefined, startBase).then(async (result) => {
     pending.delete(scope);
     if (queuedValue.has(scope)) {
       // A newer edit arrived while this push was in flight — send it next;
@@ -383,15 +526,17 @@ function pushToCloudInHousehold(key: string, value: unknown, householdId: string
       return true;
     }
     if ('conflict' in result && result.conflict) {
-      // A 409 already adopted the server's value. Retaining this losing local
-      // revision would suppress the same remote value and block later replay.
+      // A 409 we could not merge (or a merge that lost its one retry) already
+      // adopted the server's value. Retaining this losing local revision
+      // would suppress the same remote value and block later replay.
       await clearQueuedWrite(key, householdId);
       return false;
     }
     if ('retryable' in result && result.retryable) {
       // Network/upstream failure — hold the latest value in the offline
-      // queue so it's not lost. (409 conflicts are permanent: we already
-      // adopted the cloud value and must NOT replay our losing edit.)
+      // queue so it's not lost. A merged 409 retries inside doPush; if that
+      // retry cannot reach the server, the queued value is still the edit
+      // that was in hand and the saved base lets the next flush merge again.
       await enqueueOfflineWrite(key, value, householdId);
     }
     return false;
@@ -402,10 +547,18 @@ function pushToCloudInHousehold(key: string, value: unknown, householdId: string
 
 // Discriminated result so callers can tell "transient failure, retry later"
 // (network error, 5xx) from "permanent, don't retry" (409 conflict — we
-// adopted the cloud's value, replaying ours would clobber it).
+// adopted the cloud's value, replaying ours would clobber it). Id-bearing
+// arrays get one three-way merge and one retry before that adoption.
 type PushResult = { ok: true } | { ok: false; retryable: boolean; conflict?: boolean };
 
-async function doPush(key: string, value: unknown, householdId: string | null = currentHouseholdId): Promise<PushResult> {
+async function doPush(
+  key: string,
+  value: unknown,
+  householdId: string | null = currentHouseholdId,
+  attempt = 0,
+  expectedOverride?: string,
+  startBase?: unknown[],
+): Promise<PushResult> {
   if (!syncEnabled || !householdId || currentHouseholdId !== householdId) return { ok: false, retryable: true };
 
   try {
@@ -427,16 +580,44 @@ async function doPush(key: string, value: unknown, householdId: string | null = 
         // an old, not-yet-redeployed server still requires it in the body. Safe
         // to remove once every server instance is confirmed running 65be63d+.
         key, value, householdId,
-        expectedUpdatedAt: knownVersions.get(`${householdId}:${key}`),
+        expectedUpdatedAt: expectedOverride ?? knownVersions.get(`${householdId}:${key}`),
       }),
     });
     if (res.status === 409) {
       const detail = await res.json().catch(() => null);
-      if (detail?.current !== undefined && currentHouseholdId === householdId) {
-        localStorage.setItem(key, JSON.stringify(detail.current));
-        if (detail.currentUpdatedAt) knownVersions.set(`${householdId}:${key}`, detail.currentUpdatedAt);
+      const serverValue = detail?.current;
+      const serverUpdatedAt = typeof detail?.currentUpdatedAt === 'string' ? detail.currentUpdatedAt : null;
+      if (
+        attempt === 0
+        && householdId
+        && serverUpdatedAt
+        && MERGEABLE_ARRAY_KEYS.has(key)
+        && isIdBearingArray(value)
+        && isIdBearingArray(serverValue)
+      ) {
+        const { merged, conflicts } = mergeIdArrays(startBase ?? baseForPush(householdId, key), value, serverValue);
+        recordSyncConflicts(householdId, key, conflicts);
+        if (arraysEqual(merged, serverValue)) {
+          if (currentHouseholdId === householdId) {
+            localStorage.setItem(key, JSON.stringify(serverValue));
+            notifyListeners(key);
+          }
+          knownVersions.set(`${householdId}:${key}`, serverUpdatedAt);
+          rememberArrayBase(householdId, key, serverValue);
+          return { ok: true };
+        }
+        if (currentHouseholdId === householdId) {
+          localStorage.setItem(key, JSON.stringify(merged));
+          notifyListeners(key);
+        }
+        return doPush(key, merged, householdId, attempt + 1, serverUpdatedAt, startBase);
+      }
+      if (serverValue !== undefined && currentHouseholdId === householdId) {
+        localStorage.setItem(key, JSON.stringify(serverValue));
+        if (serverUpdatedAt) knownVersions.set(`${householdId}:${key}`, serverUpdatedAt);
         notifyListeners(key);
       }
+      if (householdId && serverUpdatedAt) rememberArrayBase(householdId, key, serverValue);
       return { ok: false, retryable: false, conflict: true };
     }
     if (!res.ok) {
@@ -448,7 +629,8 @@ async function doPush(key: string, value: unknown, householdId: string | null = 
       return { ok: false, retryable: res.status >= 500 || res.status === 401 || res.status === 429 };
     }
     const body = await res.json().catch(() => null);
-    if (body?.updatedAt) knownVersions.set(`${householdId}:${key}`, body.updatedAt);
+    if (body?.updatedAt && householdId) knownVersions.set(`${householdId}:${key}`, body.updatedAt);
+    rememberArrayBase(householdId, key, value);
     return { ok: true };
   } catch (e) {
     console.warn(`Sync push failed for "${key}" (network):`, e);
@@ -472,6 +654,7 @@ export function subscribeToRealtime(householdId: string): () => void {
           if (isQueued(row.key, householdId)) return;
           localStorage.setItem(row.key, JSON.stringify(row.value));
           if (row.updated_at) knownVersions.set(`${householdId}:${row.key}`, row.updated_at);
+          rememberArrayBase(householdId, row.key, row.value);
           notifyListeners(row.key);
         }
       }
