@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, HeartHandshake, Sparkles } from 'lucide-react';
+import HermesPickupsCard from './HermesPickupsCard';
 import '@/styles/mobile-guidance.css';
 
 const MOMENTS = ['Right now', 'Coming up', 'Stay close'] as const;
@@ -42,6 +43,8 @@ export default function MobileDailyDeck({ focusCard, upcoming, openPromises, isC
         <div><span className="fo-dashboard-eyebrow">Make today yours</span><h3>Your day, your way.</h3><p>Swipe through what matters. Start anywhere.</p></div>
         <span className="fo-deck-count" aria-live="polite">0{activeMoment + 1} / 0{MOMENTS.length}</span>
       </div>
+
+      <HermesPickupsCard />
 
       <div id="familyos-daily-deck" ref={trackRef} onScroll={onScroll} className="fo-deck-track">
         <div className="fo-deck-panel" aria-label="Right now: one focused step">{focusCard}</div>
