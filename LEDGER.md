@@ -56,3 +56,9 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Added `SourcePlugin` registry in `api/_sources/` (`email.ts` wrapping `scanMemberGmailDetailed` with per-member `email_visibility` privacy, `houseChecks.ts` wrapping `daily-brain.ts`, `ingest.ts` for idempotent observation writes).
 - Added `GET /api/hermes-sources` (Edge route) and `api/_hermesDb.ts` service-role REST helpers using `supabaseRestUrl`/`supabaseServiceHeaders` from `api/_db.ts`.
 - Verified A2 (adding `testEcho` to `SOURCE_PLUGINS` exposes it in `GET /api/hermes-sources`) and A3 (double Gmail fixture ingestion produces 1 `hermes_observations` row in PGlite).
+
+## 2026-12-08 — Antigravity (Gemini 4 Neon, High) — Hermes Pickups Phase 1 PR 5: Fact ledger rules
+**Metrics:** Gemini 4 Neon, high effort · tokens `not metered` · wall time `not metered` · 8 files
+- Added pure fact-ledger validation in `api/_ledger/` (`types.ts`, `normalize.ts`, `secrets.ts`, `freshness.ts`, `evidence.ts`, `forget.ts`, `index.ts`).
+- Enforced evidence required (<=200B quote), single-line claim (<=300B), secret-pattern rejection, freshness (`fresh`/`stale`/`expired`), `asserted` tier for email facts, and forget tombstones + rules.
+- Verified F1-F5 and F7 in `api/_ledger/ledger.test.ts` (6/6 passing).
