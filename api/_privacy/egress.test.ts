@@ -48,6 +48,22 @@ describe('PR 6: Privacy egress & masking (A22, P11)', () => {
     expect(verifyQuoteAgainstOriginal(rehydrated.quote, original)).toBe(true);
   });
 
+  it('keeps listed and pattern-detected school and doctor placeholders unique for rehydration', () => {
+    const original =
+      'TEST Oak Elementary School and Westwood Elementary School; Dr. TEST Smith and Dr. Jones.';
+    const { maskedText, session } = maskForCloud(original, {
+      members,
+      schools: ['TEST Oak Elementary School'],
+      doctors: ['Dr. TEST Smith'],
+    });
+
+    expect(maskedText).toContain('[SCHOOL_1]');
+    expect(maskedText).toContain('[SCHOOL_2]');
+    expect(maskedText).toContain('[DOCTOR_1]');
+    expect(maskedText).toContain('[DOCTOR_2]');
+    expect(rehydrateObject(maskedText, session)).toBe(original);
+  });
+
   it('P11: minors_cloud local_only and off never send minors text to the cloud', () => {
     const text = 'TEST Kid has a dentist appointment at TEST Bright Smiles.';
 

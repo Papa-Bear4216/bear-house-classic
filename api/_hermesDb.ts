@@ -90,14 +90,14 @@ export async function dbUpsertHermesSourceCursor(
   ownerMemberId: string | null,
   cursor: string,
 ): Promise<void> {
-  const res = await fetch(supabaseRestUrl('hermes_source_cursors'), {
+  const res = await fetch(supabaseRestUrl('rpc/hermes_upsert_source_cursor'), {
     method: 'POST',
-    headers: supabaseServiceHeaders({ Prefer: 'resolution=merge-duplicates' }),
+    headers: supabaseServiceHeaders(),
     body: JSON.stringify({
-      household_id: householdId,
-      source_key: sourceKey,
-      owner_member_id: ownerMemberId,
-      cursor,
+      p_household_id: householdId,
+      p_source_key: sourceKey,
+      p_owner_member_id: ownerMemberId,
+      p_cursor: cursor,
     }),
   });
   if (!res.ok) throw new Error(`dbUpsertHermesSourceCursor failed: ${res.status}`);

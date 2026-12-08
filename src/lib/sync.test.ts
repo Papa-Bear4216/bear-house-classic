@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { pullFromCloud, pushToCloud, isWriteQueued, getOfflineSyncStatus, getOfflineSyncSnapshot, subscribeOfflineSyncStatus, retryOfflineWrites, clearLocalHouseholdCache, subscribeToRealtime, getSyncConflicts } from './sync';
+import { pullFromCloud, pushToCloud, isWriteQueued, getOfflineSyncStatus, getOfflineSyncSnapshot, subscribeOfflineSyncStatus, retryOfflineWrites, clearLocalHouseholdCache, setSyncMemberId, subscribeToRealtime, getSyncConflicts } from './sync';
 
 const realtime = vi.hoisted(() => ({
   on: vi.fn(),
@@ -56,6 +56,29 @@ describe('realtime cleanup', () => {
 
     expect(realtime.removeChannel).toHaveBeenCalledWith(channel);
     expect(store.has(key)).toBe(false);
+  });
+
+  it('keeps owner-only items belonging to the resolved viewer in realtime updates', () => {
+    realtime.on.mockReturnValue({ subscribe: () => ({}) });
+    realtime.removeChannel.mockResolvedValue('ok');
+    setSyncMemberId('member-a');
+    const key = 'owner-visibility-test';
+    const dispose = subscribeToRealtime('household-1');
+    const handleUpdate = realtime.on.mock.lastCall![2];
+
+    handleUpdate({ new: { key, value: [
+      { id: 'own', visibility: 'owner', ownerMemberId: 'member-a' },
+      { id: 'foreign', visibility: 'owner', ownerMemberId: 'member-b' },
+      { id: 'shared', visibility: 'household' },
+    ] } });
+
+    expect(JSON.parse(store.get(key)!)).toEqual([
+      { id: 'own', visibility: 'owner', ownerMemberId: 'member-a' },
+      { id: 'shared', visibility: 'household' },
+    ]);
+    dispose();
+    setSyncMemberId(null);
+    store.delete(key);
   });
 });
 

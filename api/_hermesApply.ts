@@ -167,7 +167,8 @@ export async function applyHermesAction(
       target_key: targetKey,
       target_item_id: itemId,
     });
-    savedAction = updated!;
+    if (!updated) throw new Error(`hermes action ${input.existingActionId} not found`);
+    savedAction = updated;
   } else {
     savedAction = await insertAction({
       household_id: input.householdId,

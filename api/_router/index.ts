@@ -99,7 +99,8 @@ export async function routeModelCall(
   }
 
   let attempts = 0;
-  for (let i = strikes; i < chain.length; i++) {
+  const startIndex = Math.min(strikes, Math.max(chain.length - 1, 0));
+  for (let i = startIndex; i < chain.length; i++) {
     const step = chain[i];
     attempts++;
     const res = await callModel(input.prompt, {

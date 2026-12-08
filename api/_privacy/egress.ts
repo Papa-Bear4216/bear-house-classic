@@ -30,6 +30,12 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+function nextPlaceholder(prefix: string, map: Map<string, string>): string {
+  let n = 1;
+  for (const key of map.keys()) if (key.startsWith(`[${prefix}_`)) n++;
+  return `[${prefix}_${n}]`;
+}
+
 function replaceAllLiterals(
   text: string,
   candidates: readonly string[],
@@ -37,14 +43,13 @@ function replaceAllLiterals(
   map: Map<string, string>,
 ): string {
   let out = text;
-  let idx = 1;
   const sorted = [...new Set(candidates.filter((c) => c && c.trim().length > 0))].sort(
     (a, b) => b.length - a.length,
   );
   for (const original of sorted) {
     const re = new RegExp(escapeRegExp(original), 'gi');
     if (re.test(out)) {
-      const placeholder = `[${prefix}_${idx++}]`;
+      const placeholder = nextPlaceholder(prefix, map);
       map.set(placeholder, original);
       out = out.replace(re, placeholder);
     }
@@ -58,12 +63,11 @@ function replacePattern(
   prefix: string,
   map: Map<string, string>,
 ): string {
-  let idx = 1;
   const seen = new Map<string, string>();
   return text.replace(re, (match) => {
     const existing = seen.get(match);
     if (existing) return existing;
-    const placeholder = `[${prefix}_${idx++}]`;
+    const placeholder = nextPlaceholder(prefix, map);
     seen.set(match, placeholder);
     map.set(placeholder, match);
     return placeholder;

@@ -160,7 +160,7 @@ export async function extractHermesActions(
   const nowMs = (deps.now ?? Date.now)();
   const purgeRaw = deps.purgeRaw ?? dbPurgeHermesObservationRaw;
   const tz = resolveHermesTimezone(input.householdSettings.timezone, null);
-  const existingLabels = input.existingOpenLabels ?? [];
+  const seenLabels = [...(input.existingOpenLabels ?? [])];
 
   const candidates: ExtractedCandidate[] = [];
   const purgedObservationIds: string[] = [];
@@ -227,10 +227,12 @@ export async function extractHermesActions(
         stoppedReason = routeRes.status;
       }
 
+      let extracted = false;
       if (routeRes.status === 'ok' && routeRes.text) {
         let parsed: { items?: RawModelItem[] } = {};
         try {
           parsed = JSON.parse(routeRes.text) as { items?: RawModelItem[] };
+          extracted = true;
         } catch {
           parsed = {};
         }
@@ -264,7 +266,7 @@ export async function extractHermesActions(
           if (!evidenceRes.ok) continue;
 
           // Dedupe against existing open household items (A8).
-          if (findNearMatch(existingLabels, title, (l) => l)) {
+          if (findNearMatch(seenLabels, title, (l) => l)) {
             continue;
           }
 
@@ -299,17 +301,19 @@ export async function extractHermesActions(
             },
             evidence: evidenceRes.evidence,
           });
+          seenLabels.push(title);
         }
       }
-    }
 
-    // Raw retention (A18, A27): purge immediately when retention is purge_after_extract.
-    for (const obs of batch) {
-      const ownerSettings = input.memberSettingsById.get(obs.owner_member_id);
-      const retention = ownerSettings?.rawEmailRetention ?? 'purge_after_extract';
-      if (retention === 'purge_after_extract' && !obs.raw_purged_at) {
-        await purgeRaw(obs.id);
-        purgedObservationIds.push(obs.id);
+      // Raw retention (A18, A27): purge only after a response is successfully parsed.
+      if (extracted) {
+        for (const obs of allowedBatchObs) {
+          const retention = input.memberSettingsById.get(obs.owner_member_id)?.rawEmailRetention ?? 'purge_after_extract';
+          if (retention === 'purge_after_extract' && !obs.raw_purged_at) {
+            await purgeRaw(obs.id);
+            purgedObservationIds.push(obs.id);
+          }
+        }
       }
     }
 
