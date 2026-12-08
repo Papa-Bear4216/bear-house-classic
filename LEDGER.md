@@ -44,3 +44,9 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 **Metrics:** Grok 4.7, high effort · tokens `not metered` · wall time `not metered` · 8 files
 - Added hermes_settings, hermes_member_settings, sources, cursors, observations (with raw_purged_at and hermes_purge_raw), runs, actions (visibility default owner, shared_at, shared_by), digests (push_after, push_attempts), model calls with no prompt column, circuit, shared lists, hermes_can_see, and family_data_upsert_item. RLS is select-only for authenticated. Owner rows are hidden from everyone else, superadmin included. New households and members get the public defaults, with morning push on for adults and off for children and pets.
 - There is no household timezone column today (the app hardcodes America/Chicago in a few callers). hermes_settings.timezone null means the caller uses a stored household zone if it has one, otherwise UTC. Not applied to production. A1 and A23 ran on local PGlite because this app's Supabase project is not in the connected account. Stacked on the cheap-model PR.
+
+## 2026-12-08 — Antigravity — Validate first-write upserts and fix Sonar S2871
+**Metrics:** Gemini 4 Neon (High) · tokens `not metered` · wall time `not metered` · 5 files
+- Added `supabase/migrations/20261208130000_hermes_phase1_upsert_validation.sql` so `family_data_upsert_item` routes first-write inserts through `family_data_merge_item(null, p_item)` (resolving Gitar's PR #81 edge-case suggestion) and re-asserts `revoke execute ... from public, anon, authenticated`.
+- Updated `supabase/tests/hermes_phase1_rls.sql` and `api/_hermesPhase1.test.ts` to verify null, non-object, missing-id, and blank-id rejections on new keys plus `authenticated` privilege denial in PGlite.
+- Fixed SonarCloud `typescript:S2871` in `src/lib/syncMerge.ts` (`canonical` now sorts object keys with `a.localeCompare(b)`).

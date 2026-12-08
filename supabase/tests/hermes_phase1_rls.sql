@@ -147,6 +147,63 @@ begin
 end $$;
 reset role;
 
+-- First-write validation on a brand-new key: null, non-object, missing id, and blank id must fail.
+reset role;
+do $$
+declare
+  bad_item jsonb;
+  bad_items jsonb[] := array[
+    null::jsonb,
+    '[]'::jsonb,
+    '{"title":"missing id"}'::jsonb,
+    '{"id":"   ","title":"blank id"}'::jsonb
+  ];
+  n_rows int;
+begin
+  foreach bad_item in array bad_items
+  loop
+    begin
+      perform public.family_data_upsert_item(
+        '11111111-1111-4111-8111-111111111111',
+        'familyos_shopping',
+        bad_item,
+        null
+      );
+      raise exception 'expected validation failure for %', bad_item;
+    exception
+      when raise_exception then
+        if sqlerrm not in ('family_data item must be an object', 'family_data item id is required') then
+          raise;
+        end if;
+    end;
+  end loop;
+  select count(*) into n_rows from public.family_data
+    where household_id = '11111111-1111-4111-8111-111111111111' and key = 'familyos_shopping';
+  if n_rows <> 0 then
+    raise exception 'invalid first-write upsert created % rows', n_rows;
+  end if;
+end $$;
+
+-- Authenticated cannot call family_data_upsert_item directly.
+select set_config('request.jwt.claim.sub', 'aaaaaaa1-aaaa-4aaa-8aaa-aaaaaaaaaaa1', false);
+set role authenticated;
+do $$
+begin
+  begin
+    perform public.family_data_upsert_item(
+      '11111111-1111-4111-8111-111111111111',
+      'familyos_shopping',
+      '{"id":"s1","title":"TEST Milk"}'::jsonb,
+      null
+    );
+    raise exception 'authenticated family_data_upsert_item should have failed';
+  exception
+    when insufficient_privilege then
+      null;
+  end;
+end $$;
+reset role;
+
 -- Atomic per-item write, then purge raw observation text.
 reset role;
 select public.family_data_upsert_item(
