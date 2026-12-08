@@ -57,25 +57,5 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Added `GET /api/hermes-sources` (Edge route) and `api/_hermesDb.ts` service-role REST helpers using `supabaseRestUrl`/`supabaseServiceHeaders` from `api/_db.ts`.
 - Verified A2 (adding `testEcho` to `SOURCE_PLUGINS` exposes it in `GET /api/hermes-sources`) and A3 (double Gmail fixture ingestion produces 1 `hermes_observations` row in PGlite).
 
-## 2026-12-08 — Antigravity (Gemini 4 Neon, High) — Hermes Pickups Phase 1 PR 5: Fact ledger rules
-**Metrics:** Gemini 4 Neon, high effort · tokens `not metered` · wall time `not metered` · 8 files
-- Added pure fact-ledger validation in `api/_ledger/` (`types.ts`, `normalize.ts`, `secrets.ts`, `freshness.ts`, `evidence.ts`, `forget.ts`, `index.ts`).
-- Enforced evidence required (<=200B quote), single-line claim (<=300B), secret-pattern rejection, freshness (`fresh`/`stale`/`expired`), `asserted` tier for email facts, and forget tombstones + rules.
-- Verified F1-F5 and F7 in `api/_ledger/ledger.test.ts` (6/6 passing).
 
-## 2026-12-08 — Antigravity (Gemini 4 Neon, High) — Hermes Pickups Phase 1 PR 6: Routing & privacy egress
-**Metrics:** Gemini 4 Neon, high effort · tokens `not metered` · wall time `not metered` · 7 files
-- Added `api/_privacy/egress.ts` (`maskForCloud`, `rehydrateObject`, `verifyQuoteAgainstOriginal`, `planPrivacyEgress`) keeping placeholder maps in memory only and enforcing `minors_cloud` (`masked`/`local_only`/`off`).
-- Added `api/_router/` (`lanes.ts`, `index.ts`) with `micro`/`standard`/`careful`/`deep_risky` lanes, two-strike escalation persisted in `hermes_circuit`, 30m 429 circuit breaker, 80%/100% daily token cap enforcement, and `hermes_model_calls` logging with no prompt text.
-- Verified R1-R8, A22, and P11 (`api/_router/router.test.ts`, `api/_privacy/egress.test.ts`, `api/_cheapModel.test.ts`, 15/15 passing).
 
-## 2026-12-08 — Antigravity (Gemini 4 Neon, High) — Hermes Pickups Phase 1 PR 7: Extraction pipeline
-**Metrics:** Gemini 4 Neon, high effort · tokens `not metered` · wall time `not metered` · 3 files
-- Added `api/_hermesDates.ts` (`quoteStatesDate`) for timezone-aware date/time parsing parameterized by household IANA timezone (generalizing `src/lib/householdDates.ts`, which hardcodes `America/Chicago`).
-- Added `api/_hermesExtract.ts` (`extractHermesActions`, `purgeExpiredObservations`) with batches of up to 10, `asUntrustedBlock`, JSON-schema-only output, exact-substring quote verification, `hermesDedupe` near-match dedupe, policy enforcement, and `raw_email_retention` purging.
-- Verified A4-A8, A18, and A27 in `api/_hermesExtract.test.ts` (6/6 passing).
-
-## 2026-12-08 — Gitar AI code fixer — Hermes extraction retention and dedupe
-**Metrics:** model/mode not exposed · tokens not metered · wall time not metered · 3 files
-- Raw email is purged only after a successful model-response JSON parse; candidate titles accepted during one run are added to the dedupe set.
-- Added regression coverage for in-run duplicate candidates, failed model calls, and invalid JSON responses. Validation could not be run because terminal tooling was unavailable.

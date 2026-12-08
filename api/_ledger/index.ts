@@ -50,6 +50,9 @@ export function validateFact(
     candidate.observedAt instanceof Date
       ? candidate.observedAt.getTime()
       : new Date(candidate.observedAt).getTime();
+  if (!Number.isFinite(observedTs)) {
+    return { ok: false, error: 'observedAt must be a valid date' };
+  }
 
   return {
     ok: true,
@@ -59,7 +62,7 @@ export function validateFact(
       tier: resolveFactTier(candidate),
       freshness: computeFreshness(candidate.observedAt, now),
       evidence: evidenceCheck.evidence,
-      observedAt: Number.isFinite(observedTs) ? new Date(observedTs).toISOString() : new Date(now).toISOString(),
+      observedAt: new Date(observedTs).toISOString(),
     },
   };
 }
