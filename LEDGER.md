@@ -62,3 +62,9 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Added pure fact-ledger validation in `api/_ledger/` (`types.ts`, `normalize.ts`, `secrets.ts`, `freshness.ts`, `evidence.ts`, `forget.ts`, `index.ts`).
 - Enforced evidence required (<=200B quote), single-line claim (<=300B), secret-pattern rejection, freshness (`fresh`/`stale`/`expired`), `asserted` tier for email facts, and forget tombstones + rules.
 - Verified F1-F5 and F7 in `api/_ledger/ledger.test.ts` (6/6 passing).
+
+## 2026-12-08 — Antigravity (Gemini 4 Neon, High) — Hermes Pickups Phase 1 PR 6: Routing & privacy egress
+**Metrics:** Gemini 4 Neon, high effort · tokens `not metered` · wall time `not metered` · 7 files
+- Added `api/_privacy/egress.ts` (`maskForCloud`, `rehydrateObject`, `verifyQuoteAgainstOriginal`, `planPrivacyEgress`) keeping placeholder maps in memory only and enforcing `minors_cloud` (`masked`/`local_only`/`off`).
+- Added `api/_router/` (`lanes.ts`, `index.ts`) with `micro`/`standard`/`careful`/`deep_risky` lanes, two-strike escalation persisted in `hermes_circuit`, 30m 429 circuit breaker, 80%/100% daily token cap enforcement, and `hermes_model_calls` logging with no prompt text.
+- Verified R1-R8, A22, and P11 (`api/_router/router.test.ts`, `api/_privacy/egress.test.ts`, `api/_cheapModel.test.ts`, 15/15 passing).
