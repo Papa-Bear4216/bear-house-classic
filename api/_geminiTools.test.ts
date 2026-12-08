@@ -8,6 +8,9 @@ describe('Gemini function declarations', () => {
   it('keeps meal, shopping, and generic actions and drops unsupported schema keywords', () => {
     const names = decls.map((d) => d.name);
     expect(names).toEqual(expect.arrayContaining(['setMealPlan', 'addShopping', 'addTask', 'genericAction']));
+    const shopping = decls.find((d) => d.name === 'addShopping');
+    const category = (shopping?.parameters?.properties as { category?: { enum?: string[] } } | undefined)?.category;
+    expect(category?.enum).toEqual(['Groceries', 'Household', 'School', 'Other']);
     const serialized = JSON.stringify(decls);
     expect(serialized).not.toMatch(/maxLength|minLength|minimum|maximum|additionalProperties/);
     const meal = decls.find((d) => d.name === 'setMealPlan');

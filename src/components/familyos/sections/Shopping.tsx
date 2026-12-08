@@ -2,6 +2,13 @@ import { useId } from 'react';
 import React, { useState, useEffect } from 'react';
 import { Plus, Trash2, CheckCircle2, Circle, RotateCcw, ShoppingCart } from 'lucide-react';
 import { loadJSON, saveJSON, uid, canDelete, householdPersons } from '@/lib/familyos';
+import {
+  SHOPPING_CATEGORIES,
+  guessShoppingCategory,
+  isUnpurchasedShoppingItem,
+  shoppingTabFor,
+  type ShoppingCategory,
+} from '@/lib/shoppingCategories';
 import { onSyncUpdate } from '@/lib/sync';
 import { useWriteQueued } from '@/lib/useWriteQueued';
 import { useAppContext } from '@/contexts/AppContext';
@@ -14,34 +21,17 @@ import { useSwipe } from '@/lib/useSwipe';
 import { triggerConfetti } from '@/lib/confetti';
 
 const STORAGE_KEY = 'familyos_shopping';
-const CATEGORIES = ['Groceries', 'Household', 'School', 'Other'] as const;
-type Category = typeof CATEGORIES[number];
-
-// Lightweight keyword guess so typing "tide pods" while on the Groceries tab
-// still lands in Household — no AI call needed for something this cheap to
-// pattern-match. Falls back to whatever tab is active if nothing matches.
-const CATEGORY_KEYWORDS: Record<Category, string[]> = {
-  Groceries: ['milk', 'eggs', 'bread', 'produce', 'meat', 'chicken', 'cheese', 'fruit', 'vegetable', 'snack', 'cereal', 'juice', 'coffee', 'rice', 'pasta'],
-  Household: ['soap', 'detergent', 'tide', 'paper towel', 'toilet paper', 'trash bag', 'cleaner', 'bleach', 'batteries', 'light bulb', 'filter'],
-  School: ['notebook', 'pencil', 'folder', 'backpack', 'glue', 'crayon', 'binder', 'homework'],
-  Other: [],
-};
-
-function guessCategory(itemName: string, fallback: Category): Category {
-  const lower = itemName.toLowerCase();
-  for (const cat of CATEGORIES) {
-    if (CATEGORY_KEYWORDS[cat].some(kw => lower.includes(kw))) return cat;
-  }
-  return fallback;
-}
+const CATEGORIES = SHOPPING_CATEGORIES;
+type Category = ShoppingCategory;
 
 interface ShoppingItem {
   id: string;
   name: string;
-  category: Category;
+  category: string;
   assignedTo: string;
   quantity: string;
   completed: boolean;
+  bought?: boolean;
   createdAt: number;
   completedAt?: number;
   deletedAt?: number;
@@ -115,7 +105,7 @@ const Shopping: React.FC = () => {
     const item: ShoppingItem = {
       id: uid(),
       name: name.trim(),
-      category: guessCategory(name.trim(), activeTab),
+      category: guessShoppingCategory(name.trim(), activeTab),
       assignedTo,
       quantity,
       completed: false,
@@ -167,9 +157,9 @@ const Shopping: React.FC = () => {
     save(items.filter(i => !i.completed || i.deletedAt));
   };
 
-  const visible = items.filter(i => i.category === activeTab);
-  const active = visible.filter(i => !i.completed && !i.deletedAt);
-  const completed = visible.filter(i => i.completed && !i.deletedAt);
+  const visible = items.filter(i => shoppingTabFor(i) === activeTab);
+  const active = visible.filter(i => isUnpurchasedShoppingItem(i));
+  const completed = visible.filter(i => (i.completed === true || i.bought === true) && !i.deletedAt);
   const deleted = visible.filter(i => !!i.deletedAt);
   const isAdm = currentRole && canDelete(currentRole);
   const pendingSync = useWriteQueued(STORAGE_KEY);
@@ -261,7 +251,7 @@ const Shopping: React.FC = () => {
       {/* Category tabs */}
       <div className="flex gap-2 overflow-x-auto pb-1 bg-white/[0.02] p-1.5 rounded-2xl border border-white/5">
         {CATEGORIES.map(cat => {
-          const count = items.filter(i => i.category === cat && !i.completed && !i.deletedAt).length;
+          const count = items.filter(i => shoppingTabFor(i) === cat && isUnpurchasedShoppingItem(i)).length;
           const isSelected = activeTab === cat;
           return (
             <button
@@ -299,9 +289,9 @@ const Shopping: React.FC = () => {
                 placeholder="e.g. Oat Milk, Tide Pods, Fresh Apples..."
                 className="w-full bg-white/[0.04] border border-white/10 focus:border-emerald-500 focus:bg-white/[0.07] rounded-xl px-4 py-2.5 text-white text-sm placeholder-slate-500 outline-none transition-all shadow-inner"
               />
-              {name.trim() && guessCategory(name.trim(), activeTab) !== activeTab && (
+              {name.trim() && guessShoppingCategory(name.trim(), activeTab) !== activeTab && (
                 <div className="text-amber-300/90 text-xs mt-1.5 font-medium flex items-center gap-1">
-                  ✨ Will be categorized as <span className="underline font-semibold">{guessCategory(name.trim(), activeTab)}</span>
+                  ✨ Will be categorized as <span className="underline font-semibold">{guessShoppingCategory(name.trim(), activeTab)}</span>
                 </div>
               )}
             </div>

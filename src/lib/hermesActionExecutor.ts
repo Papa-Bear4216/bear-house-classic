@@ -1,4 +1,5 @@
 import { KEYS, loadJSON, saveJSON, uid, loadPantry, decrementPantry, savePantry } from '@/lib/familyos';
+import { normalizeShoppingCategory } from '@/lib/shoppingCategories';
 import { defaultPlan, MEALS_STORAGE_KEY, applyMealCooked, type Day, type MealType, type WeekPlan } from '@/components/familyos/sections/mealPlannerShared';
 import { CARS_STORAGE_KEY } from '@/components/familyos/sections/carMaintenanceKeys';
 import { runGenericAction, setMealPlanAction } from '@/lib/hermesActions';
@@ -80,7 +81,7 @@ export async function executeAction(
       const item = {
         id: uid(), createdAt: Date.now(), completed: false, source: 'hermes',
         name: p.name || 'Unknown item',
-        category: p.category || 'General',
+        category: normalizeShoppingCategory(p.category, typeof p.name === 'string' ? p.name : ''),
         quantity: p.quantity || '1',
         assignedTo: p.assignedTo || 'General',
       };

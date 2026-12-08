@@ -8,6 +8,7 @@ import type { LucideIcon } from 'lucide-react';
 
 
 import { KEYS, loadJSON, saveJSON, isOverdue, daysUntilDue, relativeDate } from '@/lib/familyos';
+import { unpurchasedShoppingItems } from '@/lib/shoppingCategories';
 import { useFeatureFlag } from '@/lib/featureFlags';
 import { useAppContext } from '@/contexts/AppContext';
 import { useBentoGrid } from './BentoGridContext';
@@ -123,7 +124,7 @@ export const BentoGridShell: React.FC = () => {
   }, [activities]);
 
   const shoppingStats = useMemo(() => {
-    const needed = shoppingItems.filter((item) => !item.bought);
+    const needed = unpurchasedShoppingItems(shoppingItems);
     return {
       neededCount: needed.length,
       previewList: needed.slice(0, 3).map((i) => i.name || i.text),

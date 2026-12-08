@@ -1,3 +1,5 @@
+import { normalizeShoppingCategory } from '../src/lib/shoppingCategories.js';
+
 /**
  * Anthropic tool definitions for Hermes actions.
  *
@@ -89,8 +91,8 @@ export const HERMES_TOOLS: ToolDefinition[] = [
         quantity: { type: 'string', description: 'Quantity with optional unit, e.g. "2" or "1 gallon"' },
         category: {
           type: 'string',
-          enum: ['Groceries', 'Household', 'Personal', 'Other'],
-          description: 'Shopping category',
+          enum: ['Groceries', 'Household', 'School', 'Other'],
+          description: 'Shopping tab: Groceries, Household, School, or Other. Personal-care items belong in Household.',
         },
         assignedTo: { type: 'string', description: 'Person assigned to pick this up' },
       },
@@ -829,7 +831,12 @@ function isValidCallInner(
     if (name !== 'genericAction' && !props.has(k)) {
       return false;
     }
-    if (v != null && props.has(k) && !fits(v, props.get(k))) {
+    // Accept "school", "Personal", "groceries", and blanks. The stored value
+    // is always one of the four tabs (see sanitizeToolParams).
+    const value = name === 'addShopping' && k === 'category'
+      ? normalizeShoppingCategory(v, typeof i.name === 'string' ? i.name : '')
+      : v;
+    if (value != null && props.has(k) && !fits(value, props.get(k))) {
       return false;
     }
   }
@@ -877,6 +884,22 @@ export function sanitizeToolParams(name: string, input: Record<string, unknown>)
       }
     } else if (props.has(k)) {
       cleaned[k] = sanitizeValue(v, props.get(k));
+    }
+  }
+  if (name === 'addShopping') {
+    const itemName = typeof cleaned.name === 'string' ? cleaned.name : '';
+    cleaned.category = normalizeShoppingCategory(cleaned.category, itemName);
+  }
+  if (name === 'genericAction' && cleaned.domain === 'shopping') {
+    const params = cleaned.params;
+    if (params && typeof params === 'object' && !Array.isArray(params)) {
+      const record = params as Record<string, unknown>;
+      const itemName = typeof record.name === 'string'
+        ? record.name
+        : typeof record.item === 'string' ? record.item : '';
+      if (cleaned.op === 'add' || own(record, 'category')) {
+        record.category = normalizeShoppingCategory(record.category, itemName);
+      }
     }
   }
   return cleaned;
