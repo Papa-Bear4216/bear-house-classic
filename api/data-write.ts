@@ -80,7 +80,7 @@ export default async function handler(req: Request): Promise<Response> {
   if (!parsed.ok) return j({ error: parsed.error }, 400);
   const { key, value, expectedUpdatedAt } = parsed.data;
 
-  if (SERVER_MANAGED_KEYS.has(key) || SERVER_MANAGED_KEY_PREFIXES.some((prefix) => key.startsWith(prefix))) {
+  if (SERVER_MANAGED_KEYS.has(key) || SERVER_MANAGED_KEY_PREFIXES.some((prefix) => key.startsWith(prefix)) || key.includes(':owner:')) {
     return j({ error: 'This key is server-managed and cannot be written directly' }, 403);
   }
 

@@ -12,6 +12,7 @@ import { extractJson } from '../src/lib/structuredText';
 import { randomUnit } from '../src/lib/random';
 import { anthropicTarget } from './_anthropicEndpoint.js';
 import { dbGet, dbSet, resolveHouseholdIdByWebhookToken } from './_db.js';
+import { filterVisibleFamilyItems } from './_hermesPrivacy.js';
 import { resolveAiKeys } from './_aiKeys.js';
 import { checkRateLimit } from './_rateLimit.js';
 import { parseBody, WalmartBodySchema } from './_schemas.js';
@@ -23,7 +24,7 @@ function uid() { return `${Date.now()}-${randomUnit().toString(36).slice(2, 9)}`
 
 async function getShoppingList(householdId: string) {
   const value = await dbGet('familyos_shopping', householdId);
-  return Array.isArray(value) ? value : [];
+  return Array.isArray(value) ? filterVisibleFamilyItems(value, null) : [];
 }
 
 async function saveShoppingList(householdId: string, items: object[]) {

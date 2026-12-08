@@ -7,6 +7,7 @@ import { tryCheapModel } from './_cheapModel.js';
 import { tryBridge } from './_subscriptionBridge.js';
 import { anthropicTarget } from './_anthropicEndpoint.js';
 import { dbGet, resolveHouseholdIdByWebhookToken } from './_db.js';
+import { filterVisibleFamilyItems } from './_hermesPrivacy.js';
 import { resolveAiKeys } from './_aiKeys.js';
 import { checkRateLimit } from './_rateLimit.js';
 import { parseBody, SecretaryBodySchema, SecretaryParseSchema } from './_schemas.js';
@@ -69,7 +70,7 @@ async function callAI(prompt: string, anthropicKey: string | undefined, geminiKe
 async function getRecentTasks(householdId: string, limit = 20) {
   const value = await dbGet('household_tasks', householdId);
   if (!value || !Array.isArray(value)) return [];
-  return (value as any[]).filter((t: any) => !t.completed).slice(0, limit);
+  return filterVisibleFamilyItems(value, null).filter((t: any) => !t.completed).slice(0, limit);
 }
 
 function isDuplicate(incoming: string, existing: any[]): boolean {
