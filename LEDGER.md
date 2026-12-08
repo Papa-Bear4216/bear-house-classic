@@ -87,3 +87,9 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Added `api/_hermesDigest.ts` (`canMemberSeeAction`, `computePushAfterUtc`, `shouldReceiveMorningPush`, `buildMemberDigest`) and `api/_hermesNightly.ts` (`runHermesNightlyPass`, `orderHouseholdsForNightlyPass`).
 - Wired `runHermesNightlyPass` into `api/finance-sync.ts` (Edge runtime, no new cron, `vercel.json` untouched), with per-day `hermes_runs` idempotency + lease, wall-clock time budget, `needs_reconnect` handling, and skipping `maybeNotifyDailySummary` when Hermes digests are created.
 - Verified A9, A12, A19, and `api/finance-sync.test.ts` (11/11 passing).
+
+## 2026-12-08 — Antigravity (Gemini 4 Neon, High) — Hermes Pickups Phase 1 PR 10: Actions API, morning digest & card UI
+**Metrics:** Gemini 4 Neon, high effort · tokens `not metered` · wall time `not metered` · 8 files
+- Added `api/hermes-actions.ts` (`GET` visible digest/actions + `?deliver=1`, `POST` `undo`/`approve`/`reject`/`share`), `api/_hermesDb.ts` query helpers, `src/lib/hermesPickups.ts` (foreground delivery + Web/Capacitor local notification), and `src/components/familyos/HermesPickupsCard.tsx` mounted on `Dashboard.tsx` and `MobileDailyDeck.tsx`.
+- Verified A11, A13, A20, A26, `Dashboard.test.ts`, and `MobileDailyDeck.test.ts` (20/20 passing); `typecheck`, `lint`, `build`, `check:api` all clean.
+- Enabled `gitar auto-apply:on` on PRs #82-#90.

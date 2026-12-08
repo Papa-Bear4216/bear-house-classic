@@ -352,3 +352,63 @@ export async function dbUpsertHermesDigest(
   const rows = (await res.json()) as HermesDigestRow[];
   return rows[0];
 }
+
+export async function dbListHermesActions(
+  householdId: string,
+  limit = 50,
+): Promise<HermesActionRow[]> {
+  const res = await fetch(
+    supabaseRestUrl(
+      `hermes_actions?household_id=eq.${encodeURIComponent(householdId)}&order=created_at.desc&limit=${limit}&select=*`,
+    ),
+    { headers: supabaseServiceHeaders() },
+  );
+  if (!res.ok) throw new Error(`dbListHermesActions failed: ${res.status}`);
+  return (await res.json()) as HermesActionRow[];
+}
+
+export async function dbGetHermesActionById(
+  householdId: string,
+  actionId: string,
+): Promise<HermesActionRow | null> {
+  const res = await fetch(
+    supabaseRestUrl(
+      `hermes_actions?household_id=eq.${encodeURIComponent(householdId)}&id=eq.${encodeURIComponent(actionId)}&select=*&limit=1`,
+    ),
+    { headers: supabaseServiceHeaders() },
+  );
+  if (!res.ok) throw new Error(`dbGetHermesActionById failed: ${res.status}`);
+  const rows = (await res.json()) as HermesActionRow[];
+  return rows[0] ?? null;
+}
+
+export async function dbGetHermesDigest(
+  memberId: string,
+  localDay: string,
+): Promise<HermesDigestRow | null> {
+  const res = await fetch(
+    supabaseRestUrl(
+      `hermes_digests?member_id=eq.${encodeURIComponent(memberId)}&local_day=eq.${encodeURIComponent(localDay)}&select=*&limit=1`,
+    ),
+    { headers: supabaseServiceHeaders() },
+  );
+  if (!res.ok) throw new Error(`dbGetHermesDigest failed: ${res.status}`);
+  const rows = (await res.json()) as HermesDigestRow[];
+  return rows[0] ?? null;
+}
+
+export async function dbMarkHermesDigestPushed(
+  digestId: string,
+  attempts: number,
+  pushedAt: string,
+): Promise<void> {
+  const res = await fetch(
+    supabaseRestUrl(`hermes_digests?id=eq.${encodeURIComponent(digestId)}`),
+    {
+      method: 'PATCH',
+      headers: supabaseServiceHeaders(),
+      body: JSON.stringify({ push_attempts: attempts, pushed_at: pushedAt }),
+    },
+  );
+  if (!res.ok) throw new Error(`dbMarkHermesDigestPushed failed: ${res.status}`);
+}
