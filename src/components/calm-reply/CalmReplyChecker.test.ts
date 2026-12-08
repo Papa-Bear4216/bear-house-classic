@@ -94,6 +94,30 @@ describe('CalmReplyChecker & CoParentDeck integration', () => {
     expect(buttonByText(h.host, 'Copy reply')).toBeTruthy();
   });
 
+  it('ignores a rewrite response started for the previous recipient', async () => {
+    let resolveResponse!: (response: Response) => void;
+    deps.request.mockImplementationOnce(() => new Promise<Response>((resolve) => {
+      resolveResponse = resolve;
+    }));
+
+    await renderEl(h, createElement(CalmReplyChecker, {
+      surface: 'app',
+      initialText: 'TEST_DRAFT Please send the update.',
+    }));
+    await click(buttonByText(h.host, 'Make it calm'));
+    expect(buttonByText(h.host, 'Calming it down')).toBeTruthy();
+
+    resolveResponse(Response.json({
+      deescalated: 'TEST_STALE_REWRITE',
+      changesMade: [],
+      isFallback: false,
+    }));
+    await click(buttonByText(h.host, 'Landlord / Neighbor'));
+
+    expect(buttonByText(h.host, 'Make it calm')).toBeTruthy();
+    expect(h.host.textContent).not.toContain('TEST_STALE_REWRITE');
+  });
+
   it('works on the public surface logged out without touching auth or localStorage, and shows 429 rate-limit message', async () => {
     deps.request.mockResolvedValueOnce(
       new Response(JSON.stringify({ error: 'Too many checks right now. Try again in 45s.', retryAfterSeconds: 45 }), {

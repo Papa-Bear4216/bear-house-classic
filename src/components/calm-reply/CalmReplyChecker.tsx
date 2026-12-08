@@ -75,6 +75,8 @@ export const CalmReplyChecker: React.FC<CalmReplyCheckerProps> = ({
   };
 
   const handleRecipientChange = (next: CalmReplyRecipient) => {
+    requestIdRef.current++;
+    setLoading(false);
     setRecipient(next);
     setAnalysis(analyzeMessageTone(draft, { recipient: next }));
     setResult(null);

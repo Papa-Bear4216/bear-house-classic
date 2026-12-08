@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mockTryCheapModelDetailed = vi.fn();
 const mockDbGet = vi.fn();
 const mockDbSet = vi.fn();
+const mockDbGetIpRateLimit = vi.fn();
+const mockDbSetIpRateLimit = vi.fn();
 const mockResolveHouseholdId = vi.fn();
 
 vi.mock('./_cheapModel.js', () => ({
@@ -12,11 +14,14 @@ vi.mock('./_cheapModel.js', () => ({
 vi.mock('./_db.js', () => ({
   dbGet: (...args: unknown[]) => mockDbGet(...args),
   dbSet: (...args: unknown[]) => mockDbSet(...args),
+  dbGetIpRateLimit: (...args: unknown[]) => mockDbGetIpRateLimit(...args),
+  dbSetIpRateLimit: (...args: unknown[]) => mockDbSetIpRateLimit(...args),
   resolveHouseholdId: (...args: unknown[]) => mockResolveHouseholdId(...args),
 }));
 
 import handler from './calm-reply';
-import { resetIpRateLimits } from './_ipRateLimit';
+
+const ipRateLimitData = new Map<string, unknown>();
 
 function makeRequest(body: unknown, opts: { method?: string; ip?: string; auth?: string } = {}): Request {
   const headers: Record<string, string> = {
@@ -33,7 +38,13 @@ function makeRequest(body: unknown, opts: { method?: string; ip?: string; auth?:
 
 beforeEach(() => {
   vi.resetAllMocks();
-  resetIpRateLimits();
+  ipRateLimitData.clear();
+  mockDbGetIpRateLimit.mockImplementation(async (bucket: string, ipHash: string) =>
+    ipRateLimitData.get(`${bucket}:${ipHash}`) ?? null,
+  );
+  mockDbSetIpRateLimit.mockImplementation(async (bucket: string, ipHash: string, state: unknown) => {
+    ipRateLimitData.set(`${bucket}:${ipHash}`, state);
+  });
   vi.useRealTimers();
 });
 
@@ -117,8 +128,10 @@ describe('/api/calm-reply', () => {
         expect(JSON.stringify(call)).not.toContain(sentinel);
       }
     }
-    expect(mockDbGet).not.toHaveBeenCalled();
-    expect(mockDbSet).not.toHaveBeenCalled();
+    expect(mockDbGetIpRateLimit).toHaveBeenCalled();
+    expect(mockDbSetIpRateLimit).toHaveBeenCalled();
+    expect(JSON.stringify(mockDbGetIpRateLimit.mock.calls)).not.toContain(sentinel);
+    expect(JSON.stringify(mockDbSetIpRateLimit.mock.calls)).not.toContain(sentinel);
     expect(mockResolveHouseholdId).not.toHaveBeenCalled();
   });
 
