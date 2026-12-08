@@ -31,6 +31,7 @@ vi.mock('@/lib/householdAuth', () => ({
 }));
 vi.mock('@/lib/sync', () => ({
   pullFromCloud: deps.pull,
+  setSyncMemberId: vi.fn(),
   subscribeToRealtime: deps.subscribe,
   supabase: { auth: { getSession: deps.getSession } },
 }));

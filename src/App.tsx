@@ -93,7 +93,7 @@ const App = () => {
         return;
       }
       const sessionMs = performance.now() - loadStart;
-      setSyncMemberId(result.member.id);
+      setSyncMemberId(result.member?.id ?? null);
       setAuthState('ready');
       void pullFromCloud(result.householdId).catch(() => undefined).finally(() => {
         setSyncReady(true);
