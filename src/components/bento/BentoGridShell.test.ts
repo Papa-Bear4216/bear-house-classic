@@ -107,6 +107,19 @@ describe('BentoGridShell', () => {
     expect(h.host.textContent).toContain('v2.1.0');
   });
 
+  it('counts unpurchased shopping rows the same way the shopping tabs do', async () => {
+    localStorage.setItem('familyos_shopping', JSON.stringify([
+      { id: 's1', name: 'TEST gemini check', category: 'General', completed: false },
+      { id: 's2', name: 'Milk', category: 'Groceries', completed: false },
+      { id: 's3', name: 'Eggs', category: 'Groceries', completed: true },
+      { id: 's4', name: 'Soap', category: 'Personal', bought: false },
+      { id: 's5', name: 'Gone', category: 'Other', deletedAt: 1, completed: false },
+    ]));
+    await renderShell();
+    expect(h.host.textContent).toContain('3 to buy');
+    expect(h.host.textContent).toContain('TEST gemini check, Milk, Soap');
+  });
+
   it('celebrates when all chores are complete and the pantry is stocked', async () => {
     await renderShell();
     expect(h.host.textContent).toContain('All chores complete! Enjoy your day.');

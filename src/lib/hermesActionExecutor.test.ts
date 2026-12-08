@@ -62,6 +62,28 @@ describe('executeAction', () => {
     expect(localStorage.getItem('familyos_shopping')).toBeNull();
   });
 
+  it('stores a shopping tab when Hermes omits the category', async () => {
+    await run('addShopping', { name: 'TEST gemini check' });
+    expect(loadJSON<any[]>('familyos_shopping', [])[0].category).toBe('Other');
+  });
+
+  it('maps Hermes category aliases onto a real shopping tab', async () => {
+    await run('addShopping', { name: 'Shampoo', category: 'Personal' });
+    await run('addShopping', { name: 'Milk', category: 'groceries' });
+    await run('addShopping', { name: 'Pencils', category: 'school' });
+    const items = loadJSON<any[]>('familyos_shopping', []);
+    expect(items.map((item) => [item.name, item.category])).toEqual([
+      ['Pencils', 'School'],
+      ['Milk', 'Groceries'],
+      ['Shampoo', 'Household'],
+    ]);
+  });
+
+  it('guesses a shopping tab from the item name when the category is blank', async () => {
+    await run('addShopping', { name: 'Oat milk' });
+    expect(loadJSON<any[]>('familyos_shopping', [])[0].category).toBe('Groceries');
+  });
+
   it('completes a shopping item and a promise by name', async () => {
     await run('addShopping', { name: 'Oats', quantity: '2' });
     await expect(run('completeShoppingItem', { match: 'oats' })).resolves.toMatchObject({ ok: true });

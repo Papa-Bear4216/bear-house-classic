@@ -1,4 +1,5 @@
 import { loadJSON, saveJSON, uid } from './familyos';
+import { normalizeShoppingCategory } from '@/lib/shoppingCategories';
 import { MEALS_STORAGE_KEY } from '@/components/familyos/sections/mealPlannerShared';
 
 export interface DomainSpec {
@@ -77,7 +78,11 @@ export function runGenericAction(
   const items = loadJSON<any[]>(spec.storageKey, []);
 
   if (op === 'add') {
-    const item = { id: uid(), createdAt: Date.now(), source: 'hermes', ...pick(params, spec.fields) };
+    const picked = pick(params, spec.fields);
+    if (domain === 'shopping') {
+      picked.category = normalizeShoppingCategory(picked.category, String(picked.name || params.item || ''));
+    }
+    const item = { id: uid(), createdAt: Date.now(), source: 'hermes', ...picked };
     saveJSON(spec.storageKey, [item, ...items]);
     return { result: `Added to ${spec.domain}: "${item[spec.matchField] ?? item.id}"`, ok: true };
   }
@@ -105,7 +110,11 @@ export function runGenericAction(
   }
 
   // update
-  items[idx] = { ...items[idx], ...pick(params, spec.fields) };
+  const patch = pick(params, spec.fields);
+  if (domain === 'shopping' && Object.prototype.hasOwnProperty.call(patch, 'category')) {
+    patch.category = normalizeShoppingCategory(patch.category, String(patch.name || items[idx].name || ''));
+  }
+  items[idx] = { ...items[idx], ...patch };
   saveJSON(spec.storageKey, items);
   return { result: `Updated ${spec.domain}: "${items[idx][spec.matchField] ?? items[idx].id}"`, ok: true };
 }

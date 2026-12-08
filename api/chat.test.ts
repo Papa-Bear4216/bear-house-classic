@@ -356,6 +356,55 @@ describe('POST /api/chat', () => {
     expect(sentBody.max_tokens).toBe(512);
   });
 
+  it('assigns a real shopping tab on both the Claude and Gemini tool paths', async () => {
+    authed();
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        content: [{
+          type: 'tool_use',
+          id: 'toolu_shop',
+          name: 'addShopping',
+          input: { name: 'TEST gemini check' },
+        }],
+        stop_reason: 'tool_use',
+      }),
+    } as Response);
+
+    let res = await handler(req({ prompt: 'add TEST gemini check', enableTools: true }));
+    let body = await res.json();
+    expect(body.actions).toEqual([
+      { type: 'addShopping', params: { name: 'TEST gemini check', category: 'Other' } },
+    ]);
+
+    vi.mocked(fetch).mockReset();
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        candidates: [{
+          content: {
+            parts: [{
+              functionCall: {
+                name: 'addShopping',
+                args: { name: 'Shampoo', category: 'Personal' },
+              },
+            }],
+          },
+        }],
+      }),
+    } as Response);
+
+    res = await handler(req({
+      prompt: 'add shampoo',
+      model: 'gemini-3.8-flash',
+      enableTools: true,
+    }));
+    body = await res.json();
+    expect(body.actions).toEqual([
+      { type: 'addShopping', params: { name: 'Shampoo', category: 'Household' } },
+    ]);
+  });
+
   it('parses tool_use blocks into structured actions and returns them alongside text', async () => {
     authed();
     vi.mocked(fetch).mockResolvedValueOnce({

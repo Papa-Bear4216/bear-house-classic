@@ -82,6 +82,14 @@ describe('runGenericAction', () => {
     expect(stored).toEqual([]);
   });
 
+  it('gives a generic shopping add a tab the list can show', () => {
+    runGenericAction('shopping', 'add', { name: 'TEST gemini check', category: 'General' });
+    runGenericAction('shopping', 'add', { name: 'Milk' });
+    const stored = JSON.parse(localStorage.getItem('familyos_shopping')!);
+    expect(stored.find((item: { name: string }) => item.name === 'TEST gemini check').category).toBe('Other');
+    expect(stored.find((item: { name: string }) => item.name === 'Milk').category).toBe('Groceries');
+  });
+
   it('matches by id when params.id is provided, ignoring match text', () => {
     runGenericAction('bucketList', 'add', { text: 'Visit Japan' });
     const stored = JSON.parse(localStorage.getItem('familyos_bucket_list')!);

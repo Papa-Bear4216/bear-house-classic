@@ -132,6 +132,25 @@ describe('HERMES_TOOLS catalog', () => {
     }, allowed)).toBe(false);
   });
 
+  it('offers the shopping tabs the list can actually display', () => {
+    const addShopping = HERMES_TOOLS.find((t) => t.name === 'addShopping');
+    const category = addShopping?.input_schema.properties.category as { enum?: string[] };
+    expect(category.enum).toEqual(['Groceries', 'Household', 'School', 'Other']);
+  });
+
+  it('keeps aliased or missing shopping categories instead of dropping the item', () => {
+    const allowed = new Set(['addShopping', 'genericAction']);
+    expect(isValidCall('addShopping', { name: 'Pencils', category: 'school' }, allowed)).toBe(true);
+    expect(isValidCall('addShopping', { name: 'Shampoo', category: 'Personal' }, allowed)).toBe(true);
+    expect(sanitizeToolParams('addShopping', { name: 'TEST gemini check' }).category).toBe('Other');
+    expect(sanitizeToolParams('addShopping', { name: 'Milk', category: 'groceries' }).category).toBe('Groceries');
+    expect(sanitizeToolParams('addShopping', { name: 'Shampoo', category: 'Personal' }).category).toBe('Household');
+    const generic = sanitizeToolParams('genericAction', {
+      domain: 'shopping', op: 'add', params: { name: 'Notebook', category: 'General' },
+    });
+    expect((generic.params as { category: string }).category).toBe('School');
+  });
+
   it('coerces numbers to strings for string fields in sanitizeToolParams', () => {
     const cleaned = sanitizeToolParams('addShopping', {
       name: 'Apples',
