@@ -9,7 +9,12 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 let syncEnabled = false;
 let currentHouseholdId: string | null = null;
+let currentMemberId: string | null = null;
 let householdGeneration = 0;
+
+export function setSyncMemberId(id: string | null) {
+  currentMemberId = id;
+}
 const listeners: Set<(key: string) => void> = new Set();
 
 const knownVersions = new Map<string, string>();
@@ -491,7 +496,7 @@ export async function pullFromCloud(householdId: string): Promise<void> {
       // local value is newer than what the server has. It'll be replayed
       // after the queue flushes.
       if (isQueued(row.key, householdId)) continue;
-      const safeValue = stripForeignOwnerItems(row.value, localStorage.getItem('familyos_current_member_id'));
+      const safeValue = stripForeignOwnerItems(row.value, currentMemberId);
       localStorage.setItem(row.key, JSON.stringify(safeValue));
       if (row.updated_at) knownVersions.set(`${householdId}:${row.key}`, row.updated_at);
       rememberArrayBase(householdId, row.key, safeValue);
@@ -664,7 +669,7 @@ export function subscribeToRealtime(householdId: string): () => void {
           // Don't apply a remote change to a key we have a queued local
           // write for — the queued edit is newer and reconciles after flush.
           if (isQueued(row.key, householdId)) return;
-          const safeValue = stripForeignOwnerItems(row.value, localStorage.getItem('familyos_current_member_id'));
+          const safeValue = stripForeignOwnerItems(row.value, currentMemberId);
           localStorage.setItem(row.key, JSON.stringify(safeValue));
           if (row.updated_at) knownVersions.set(`${householdId}:${row.key}`, row.updated_at);
           rememberArrayBase(householdId, row.key, safeValue);

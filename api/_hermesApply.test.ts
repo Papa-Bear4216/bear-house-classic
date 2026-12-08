@@ -128,6 +128,21 @@ describe('PR 8: Applying actions, undo, and owner privacy (A4, A10, A17, A21, A2
     expect(secondUndo.status).toBe(409);
   });
 
+  it('throws a clear error when an existing action id is missing', async () => {
+    const { deps } = makeMemoryDeps();
+
+    await expect(applyHermesAction(
+      {
+        householdId: 'hh-1',
+        candidate: makeCandidate(),
+        householdSettings: { ...HERMES_HOUSEHOLD_DEFAULTS, autonomy: 'safe_auto' },
+        defaultPersonName: 'TEST Parent A',
+        existingActionId: 'act-missing',
+      },
+      deps,
+    )).rejects.toThrow('hermes action act-missing not found');
+  });
+
   it('A21: safe_auto writes tasks automatically, but bills stay proposals', async () => {
     const { deps, familyData } = makeMemoryDeps();
     const taskAction = await applyHermesAction(

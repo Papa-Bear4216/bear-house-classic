@@ -81,3 +81,9 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Added `api/_hermesPrivacy.ts` and `api/_hermesApply.ts` (server port of `addTask`, `addShopping`, `addAppointment`, `addBill`, `updateBill` with atomic writes, readback verification, `undoHermesAction`, and `shared_lists_from_private_sources` support).
 - Hardened server reads (`api/_db.ts`, `api/_hermesContext.ts`, `api/chat.ts`, `api/briefing.ts`, `api/secretary.ts`, `api/walmart.ts`, `api/calendar-sync.ts`, `api/data-write.ts`) and `src/lib/sync.ts` pulls/realtime against owner-only item leaks.
 - Verified A4, A10, A17 (PGlite RLS + server read filtering), A21, and A25 (`api/_hermesApply.test.ts` + 7 related suites, 80/80 passing).
+
+## 2026-12-08 — Gitar code fixer — Sync member filtering and Hermes action validation
+**Metrics:** model/effort not reported · tokens/wall time not metered · 6 files
+- Sync now filters owner-only rows using the resolved current member ID for cloud pulls and realtime updates; the app sets and clears that ID with auth state, with regression coverage.
+- Hermes action updates now throw a clear not-found error when the requested existing action row is missing; regression coverage added.
+- Validation and commit were unavailable because the terminal tool returned `NOT AVAILABLE`.
