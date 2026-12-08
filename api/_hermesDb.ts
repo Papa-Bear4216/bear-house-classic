@@ -1,0 +1,171 @@
+/**
+ * Server-only Supabase REST helpers for Hermes Pickups Phase 1 tables.
+ * Uses service_role via supabaseRestUrl / supabaseServiceHeaders; Edge-safe fetch only.
+ */
+import { supabaseRestUrl, supabaseServiceHeaders } from './_db.js';
+import type {
+  HermesMemberSettingsRow,
+  HermesObservationRow,
+  HermesSettingsRow,
+  HermesSourceCursorRow,
+  HermesSourceRow,
+} from './_hermesTypes.js';
+
+export async function dbGetHermesSettings(householdId: string): Promise<HermesSettingsRow | null> {
+  const res = await fetch(
+    supabaseRestUrl(`hermes_settings?household_id=eq.${encodeURIComponent(householdId)}&select=*&limit=1`),
+    { headers: supabaseServiceHeaders() },
+  );
+  if (!res.ok) throw new Error(`dbGetHermesSettings failed: ${res.status}`);
+  const rows = (await res.json()) as HermesSettingsRow[];
+  return rows[0] ?? null;
+}
+
+export async function dbGetHermesMemberSettings(memberId: string): Promise<HermesMemberSettingsRow | null> {
+  const res = await fetch(
+    supabaseRestUrl(`hermes_member_settings?member_id=eq.${encodeURIComponent(memberId)}&select=*&limit=1`),
+    { headers: supabaseServiceHeaders() },
+  );
+  if (!res.ok) throw new Error(`dbGetHermesMemberSettings failed: ${res.status}`);
+  const rows = (await res.json()) as HermesMemberSettingsRow[];
+  return rows[0] ?? null;
+}
+
+export async function dbGetHouseholdMemberSettings(householdId: string): Promise<HermesMemberSettingsRow[]> {
+  const res = await fetch(
+    supabaseRestUrl(`hermes_member_settings?household_id=eq.${encodeURIComponent(householdId)}&select=*`),
+    { headers: supabaseServiceHeaders() },
+  );
+  if (!res.ok) throw new Error(`dbGetHouseholdMemberSettings failed: ${res.status}`);
+  return (await res.json()) as HermesMemberSettingsRow[];
+}
+
+export async function dbUpsertHermesSource(row: {
+  household_id: string;
+  source_key: string;
+  owner_member_id: string | null;
+  status: 'ok' | 'needs_reconnect' | 'off';
+  label?: string | null;
+  blurb?: string | null;
+  risk_ceiling?: 'micro' | 'standard' | 'careful' | 'deep_risky';
+}): Promise<HermesSourceRow | null> {
+  const res = await fetch(supabaseRestUrl('hermes_sources'), {
+    method: 'POST',
+    headers: supabaseServiceHeaders({ Prefer: 'resolution=merge-duplicates,return=representation' }),
+    body: JSON.stringify(row),
+  });
+  if (!res.ok) throw new Error(`dbUpsertHermesSource failed: ${res.status}`);
+  const rows = (await res.json()) as HermesSourceRow[];
+  return rows[0] ?? null;
+}
+
+export async function dbGetHermesSourceCursor(
+  householdId: string,
+  sourceKey: string,
+  ownerMemberId: string | null,
+): Promise<HermesSourceCursorRow | null> {
+  const ownerFilter = ownerMemberId
+    ? `owner_member_id=eq.${encodeURIComponent(ownerMemberId)}`
+    : 'owner_member_id=is.null';
+  const res = await fetch(
+    supabaseRestUrl(
+      `hermes_source_cursors?household_id=eq.${encodeURIComponent(householdId)}&source_key=eq.${encodeURIComponent(sourceKey)}&${ownerFilter}&select=*&limit=1`,
+    ),
+    { headers: supabaseServiceHeaders() },
+  );
+  if (!res.ok) throw new Error(`dbGetHermesSourceCursor failed: ${res.status}`);
+  const rows = (await res.json()) as HermesSourceCursorRow[];
+  return rows[0] ?? null;
+}
+
+export async function dbUpsertHermesSourceCursor(
+  householdId: string,
+  sourceKey: string,
+  ownerMemberId: string | null,
+  cursor: string,
+): Promise<void> {
+  const res = await fetch(supabaseRestUrl('hermes_source_cursors'), {
+    method: 'POST',
+    headers: supabaseServiceHeaders({ Prefer: 'resolution=merge-duplicates' }),
+    body: JSON.stringify({
+      household_id: householdId,
+      source_key: sourceKey,
+      owner_member_id: ownerMemberId,
+      cursor,
+    }),
+  });
+  if (!res.ok) throw new Error(`dbUpsertHermesSourceCursor failed: ${res.status}`);
+}
+
+export async function dbInsertHermesObservation(input: {
+  household_id: string;
+  source_key: string;
+  owner_member_id: string;
+  visibility: 'owner' | 'household' | 'parents';
+  external_id: string;
+  title: string | null;
+  body: string | null;
+  link: string | null;
+  observed_at?: string;
+}): Promise<{ row: HermesObservationRow; created: boolean }> {
+  const res = await fetch(
+    supabaseRestUrl('hermes_observations?on_conflict=household_id,source_key,owner_member_id,external_id'),
+    {
+      method: 'POST',
+      headers: supabaseServiceHeaders({ Prefer: 'resolution=ignore-duplicates,return=representation' }),
+      body: JSON.stringify(input),
+    },
+  );
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '');
+    throw new Error(`dbInsertHermesObservation failed: ${res.status} ${detail}`);
+  }
+  const inserted = (await res.json()) as HermesObservationRow[];
+  if (inserted[0]) {
+    return { row: inserted[0], created: true };
+  }
+
+  // Conflict ignored — fetch the existing row so callers get its id.
+  const existingRes = await fetch(
+    supabaseRestUrl(
+      `hermes_observations?household_id=eq.${encodeURIComponent(input.household_id)}&source_key=eq.${encodeURIComponent(input.source_key)}&owner_member_id=eq.${encodeURIComponent(input.owner_member_id)}&external_id=eq.${encodeURIComponent(input.external_id)}&select=*&limit=1`,
+    ),
+    { headers: supabaseServiceHeaders() },
+  );
+  if (!existingRes.ok) throw new Error(`dbInsertHermesObservation lookup failed: ${existingRes.status}`);
+  const existing = (await existingRes.json()) as HermesObservationRow[];
+  if (!existing[0]) throw new Error('dbInsertHermesObservation: conflict ignored but existing row not found');
+  return { row: existing[0], created: false };
+}
+
+export async function dbPurgeHermesObservationRaw(observationId: string): Promise<void> {
+  const res = await fetch(supabaseRestUrl('rpc/hermes_purge_raw'), {
+    method: 'POST',
+    headers: supabaseServiceHeaders(),
+    body: JSON.stringify({ p_observation_id: observationId }),
+  });
+  if (!res.ok) throw new Error(`dbPurgeHermesObservationRaw failed: ${res.status}`);
+}
+
+export async function dbFamilyDataUpsertItem(
+  householdId: string,
+  key: string,
+  item: Record<string, unknown>,
+  ownerMemberId?: string | null,
+): Promise<unknown[]> {
+  const res = await fetch(supabaseRestUrl('rpc/family_data_upsert_item'), {
+    method: 'POST',
+    headers: supabaseServiceHeaders(),
+    body: JSON.stringify({
+      p_household_id: householdId,
+      p_key: key,
+      p_item: item,
+      p_owner_member_id: ownerMemberId ?? null,
+    }),
+  });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '');
+    throw new Error(`dbFamilyDataUpsertItem failed: ${res.status} ${detail}`);
+  }
+  return (await res.json()) as unknown[];
+}
