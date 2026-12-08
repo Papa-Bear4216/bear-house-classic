@@ -62,3 +62,9 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Added pure fact-ledger validation in `api/_ledger/` (`types.ts`, `normalize.ts`, `secrets.ts`, `freshness.ts`, `evidence.ts`, `forget.ts`, `index.ts`).
 - Enforced evidence required (<=200B quote), single-line claim (<=300B), secret-pattern rejection, freshness (`fresh`/`stale`/`expired`), `asserted` tier for email facts, and forget tombstones + rules.
 - Verified F1-F5 and F7 in `api/_ledger/ledger.test.ts` (6/6 passing).
+
+## 2026-12-XX — Gitar — Ledger rejects invalid dates and preserves Unicode claims
+**Metrics:** Gitar · tokens `not metered` · wall time `not metered` · 4 files
+- Reject invalid `observedAt` values and store the parsed timestamp only after validation.
+- Normalize claims with NFKC while retaining Unicode letters and digits; add focused tests for invalid dates and Unicode forget-rule matching.
+- Validation and commit could not run because terminal access was unavailable; exact day unavailable in the provided date context.
