@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useCallback, useEffect } fr
 import { User, UserRole } from '@/lib/familyos';
 import { getHouseholdSession, getHouseholdRoster, signOut } from '@/lib/householdAuth';
 import { registerForPush } from '@/lib/push';
+import { type HermesModelTier } from '@/lib/hermesModels';
 
 interface AppContextType {
   sidebarOpen: boolean;
@@ -13,7 +14,7 @@ interface AppContextType {
   subscriptionStatus: string | null;
   bypassBilling: boolean;
   voiceUnlocked: boolean;
-  hermesModelTier: 'haiku' | 'sonnet';
+  hermesModelTier: HermesModelTier;
   logout: () => void;
   setCurrentUser: (user: User | null) => void;
 }
@@ -46,7 +47,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode; onLogout?: () =>
   const [subscriptionStatus, setSubscriptionStatus] = useState<string | null>(null);
   const [bypassBilling, setBypassBilling] = useState(false);
   const [voiceUnlocked, setVoiceUnlocked] = useState(false);
-  const [hermesModelTier, setHermesModelTier] = useState<'haiku' | 'sonnet'>('haiku');
+  const [hermesModelTier, setHermesModelTier] = useState<HermesModelTier>('haiku');
 
   useEffect(() => {
     const loadUserAndHousehold = async () => {

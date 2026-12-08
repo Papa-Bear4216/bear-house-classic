@@ -13,6 +13,7 @@ import {
   executeTriadJsonPipeline,
 } from '@/lib/triadFusion';
 import { useBentoGrid } from '../BentoGridContext';
+import { hermesModelIdForTier } from '@/lib/hermesModels';
 
 export const BentoHermesChatPreview: React.FC = () => {
   const { scope } = useBentoGrid();
@@ -141,15 +142,16 @@ export const BentoHermesChatExpanded: React.FC = () => {
         currentModule: expandedModule || 'hermes-chat',
         clientSnapshot: extractClientSnapshot(systemPrompt),
         enableTools: true,
-        maxTokens: 1200,
-        model: hermesModelTier === 'sonnet' ? 'claude-sonnet-5-5' : 'claude-haiku-5-5',
+        maxTokens: 4096,
+        model: hermesModelIdForTier(hermesModelTier),
       };
 
-      const result = await executeTriadJsonPipeline<{ text?: string; actions?: Action[] }>(
+      const result = await executeTriadJsonPipeline<{ text?: string; actions?: Action[]; notice?: string }>(
         apiUrl('/api/chat'),
         payload,
         {
           signal: abortControllerRef.current.signal,
+          timeoutMs: 70_000,
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         }
       );
@@ -189,9 +191,10 @@ export const BentoHermesChatExpanded: React.FC = () => {
       }
 
       const replyText = [
+        result.data?.notice,
         result.data?.text || result.rawText || "Got it! I've updated the household stream.",
         ...actionResults,
-      ].join('\n\n');
+      ].filter(Boolean).join('\n\n');
       const assistantMsg: TriadChatMessage = {
         role: 'assistant',
         text: replyText,
@@ -203,9 +206,14 @@ export const BentoHermesChatExpanded: React.FC = () => {
       persistScopedChat(scope, updated);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
-      if (!msg.includes('aborted')) {
-        setError(msg);
-      }
+      // Collapsing the card aborts the request on purpose. A timeout used to
+      // share that wording, so the user message was saved with no reply and no error.
+      if (msg === 'Request aborted') return;
+      setError(msg);
+      const assistantMsg: TriadChatMessage = { role: 'assistant', text: msg, ts: Date.now() };
+      const updated = [...nextList, assistantMsg];
+      setMessages(updated);
+      persistScopedChat(scope, updated);
     } finally {
       setLoading(false);
     }

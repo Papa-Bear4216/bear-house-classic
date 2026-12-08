@@ -27,7 +27,7 @@ import { json } from './_responseHelpers.js';
 import { checkRateLimit } from './_rateLimit.js';
 import { resolveHouseholdId, resolveCallerMember, dbGetHermesModelTier } from './_db.js';
 import { resolveAiKeys } from './_aiKeys.js';
-import { type ClaudeModelTier, HERMES_SYSTEM_PROMPT } from './_aiModels.js';
+import { HERMES_SYSTEM_PROMPT } from './_aiModels.js';
 import { resolveHermesModel } from './_hermesRouting.js';
 import { buildHermesContext } from './_hermesContext.js';
 
@@ -106,7 +106,7 @@ export async function resolveChatInput(req: Request): Promise<ChatResolution> {
     (msgArray || [{ role: 'user', content: prompt || '' }]).map(m => ({ role: m.role || 'user', content: m.content || '' }));
   const tokens = maxTokens || 512;
 
-  const tier = (await dbGetHermesModelTier(householdId).catch(() => 'haiku' as const)) as ClaudeModelTier;
+  const tier = await dbGetHermesModelTier(householdId).catch(() => 'haiku' as const);
   const lastUserMsg = [...messages].reverse().find((m) => m.role === 'user')?.content || prompt || '';
   const chosenModel = resolveHermesModel(lastUserMsg, model, tier);
   let effectiveSystem = system || HERMES_SYSTEM_PROMPT;

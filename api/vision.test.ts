@@ -113,9 +113,12 @@ describe('POST /api/vision', () => {
     expect(data.text).toBe('Receipt total is $42.50');
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch).toHaveBeenCalledWith(
-      expect.stringContaining('gemini-2.0-flash:generateContent?key=ai-gemini-456'),
-      expect.anything()
+      expect.stringContaining('gemini-3.6-flash:generateContent'),
+      expect.objectContaining({
+        headers: expect.objectContaining({ 'x-goog-api-key': 'ai-gemini-456' }),
+      }),
     );
+    expect(String(vi.mocked(fetch).mock.calls[0][0])).not.toContain('key=');
   });
 
   it('rejects GET requests with 405 Method Not Allowed', async () => {

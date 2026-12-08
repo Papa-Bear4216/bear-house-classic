@@ -17,4 +17,10 @@ describe('Hermes model routing', () => {
     expect(resolveHermesModel('Who are you?', 'claude-opus-example', 'haiku')).toBe('claude-opus-example');
     expect(resolveHermesModel('What is for dinner?', CLAUDE_MODELS.haiku, 'sonnet')).toBe(CLAUDE_MODELS.haiku);
   });
+
+  it('keeps a selected Gemini model, including on identity questions', () => {
+    expect(resolveHermesModel('Who are you?', 'gemini-3.8-flash', 'haiku')).toBe('gemini-3.8-flash');
+    expect(resolveHermesModel('What is for dinner?', undefined, 'gemini-flash')).toBe('gemini-3.6-flash');
+    expect(resolveHermesModel('What is for dinner?', undefined, 'gemini-pro')).toBe('gemini-3.8-flash');
+  });
 });

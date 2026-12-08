@@ -4,6 +4,7 @@ import { App as CapacitorApp } from '@capacitor/app';
 import { supabase, clearLocalHouseholdCache } from './sync';
 
 import { apiUrl } from './api';
+import { parseHermesModelTier, type HermesModelTier } from './hermesModels';
 
 export type HouseholdRole = 'superadmin' | 'admin' | 'child' | 'pet';
 
@@ -96,7 +97,7 @@ export async function authedFetch(url: string, init: RequestInit = {}): Promise<
   return fetch(resolvedUrl, { ...init, headers });
 }
 
-export async function getHouseholdSession(): Promise<{ member: HouseholdMember; householdId: string; subscriptionStatus: string; bypassBilling: boolean; voiceUnlocked: boolean; hermesModelTier: 'haiku' | 'sonnet' } | null> {
+export async function getHouseholdSession(): Promise<{ member: HouseholdMember; householdId: string; subscriptionStatus: string; bypassBilling: boolean; voiceUnlocked: boolean; hermesModelTier: HermesModelTier } | null> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session?.user) return null;
 
@@ -119,7 +120,7 @@ export async function getHouseholdSession(): Promise<{ member: HouseholdMember; 
     subscriptionStatus: (data as any).households?.subscription_status ?? 'none',
     bypassBilling: (data as any).households?.bypass_billing ?? false,
     voiceUnlocked: (data as any).households?.voice_unlocked ?? false,
-    hermesModelTier: ((data as any).households?.hermes_model_tier ?? 'haiku') as 'haiku' | 'sonnet',
+    hermesModelTier: parseHermesModelTier((data as any).households?.hermes_model_tier),
     member: {
       id: data.id,
       householdId: data.household_id,

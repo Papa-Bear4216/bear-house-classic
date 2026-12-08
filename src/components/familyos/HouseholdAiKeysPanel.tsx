@@ -86,9 +86,10 @@ export function HouseholdAiKeysPanel() {
       </div>
       <div className="px-4 py-3 space-y-4">
         <p className="text-xs text-slate-400">
-          Bring your own Anthropic/Gemini API key to use your own billing instead of the app's shared keys.
-          Applies to Hermes chat, briefings, Gmail suggestions, Walmart scanning, and vision scanning — for
+          Bring your own Anthropic or Gemini API key to use your own billing instead of the app's shared keys.
+          Applies to Hermes chat, briefings, Gmail suggestions, Walmart scanning, and room scanning — for
           every member of this household, not just this device. Stored encrypted; never shown again after saving.
+          If both boxes are empty, the server uses ANTHROPIC_API_KEY and GEMINI_API_KEY.
         </p>
         {error && <p className="text-rose-400 text-xs">{error}</p>}
         {loading ? (

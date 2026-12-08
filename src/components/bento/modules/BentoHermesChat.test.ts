@@ -119,6 +119,20 @@ describe('BentoHermesChatExpanded', () => {
     }), expect.objectContaining({ headers: { Authorization: 'Bearer fixture-token' } }));
   });
 
+  it('uses the Gemini Flash model when that tier is selected', async () => {
+    deps.tier = 'gemini-flash';
+    await renderEl(h, createElement(BentoHermesChatExpanded));
+    const input = h.host.querySelector('input') as HTMLInputElement;
+    await typeInto(input, 'plan dinners');
+    const form = h.host.querySelector('form') as HTMLFormElement;
+    const { act } = await import('react');
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(deps.pipeline.mock.calls[0][1].model).toBe('gemini-3.6-flash');
+    expect(deps.pipeline.mock.calls[0][2].timeoutMs).toBe(70_000);
+  });
+
   it('uses the sonnet model for the sonnet tier', async () => {
     deps.tier = 'sonnet';
     await renderEl(h, createElement(BentoHermesChatExpanded));

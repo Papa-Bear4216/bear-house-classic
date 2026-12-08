@@ -127,6 +127,7 @@ describe('POST /api/chat', () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.text).toBe('hello from gemini');
+    expect(body.notice).toMatch(/this reply came from Gemini/i);
     expect(body.hermesMeta).toMatchObject({ surface: 'api', model: expect.stringContaining('gemini'), memoryFacts: 0, toolsCount: 0 });
   });
 
@@ -137,6 +138,52 @@ describe('POST /api/chat', () => {
 
     const res = await handler(req({ prompt: 'hi' }));
     expect(res.status).toBe(429);
+    const body = await res.json();
+    expect(body.error).toMatch(/out of quota or rate-limited/i);
+    expect(body.error).toMatch(/GEMINI_API_KEY/);
+  });
+
+  it('names the quota fallback when Claude is rate-limited and Gemini answers', async () => {
+    authed();
+    vi.mocked(fetch)
+      .mockResolvedValueOnce({ ok: false, status: 429, text: async () => 'credit balance too low' } as Response)
+      .mockResolvedValueOnce(geminiOk('planned from gemini'));
+
+    const res = await handler(req({ prompt: 'plan 3 dinners and add the ingredients', enableTools: true }));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.text).toBe('planned from gemini');
+    expect(body.notice).toMatch(/out of quota or rate-limited/);
+    expect(body.model).toBe('gemini-3.6-flash');
+  });
+
+  it('calls Gemini directly, with function declarations, when Gemini is selected', async () => {
+    authed();
+    vi.mocked(fetch).mockResolvedValueOnce(geminiOk('Gemini planned dinner'));
+
+    const res = await handler(req({
+      prompt: 'plan dinners and add ingredients to the shopping list',
+      model: 'gemini-3.8-flash',
+      enableTools: true,
+    }));
+    expect(res.status).toBe(200);
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
+    const url = String(vi.mocked(fetch).mock.calls[0][0]);
+    expect(url).toContain('gemini-3.8-flash:generateContent');
+    expect(url).not.toContain('key=');
+    const sent = JSON.parse(vi.mocked(fetch).mock.calls[0][1]!.body as string);
+    const decls = sent.tools[0].functionDeclarations;
+    const names = decls.map((d: { name: string }) => d.name);
+    expect(names).toContain('setMealPlan');
+    expect(names).toContain('addShopping');
+    expect(names).toContain('genericAction');
+    const addTask = decls.find((d: { name: string }) => d.name === 'addTask');
+    expect(JSON.stringify(addTask.parameters)).not.toMatch(/maxLength|minimum|maximum/);
+    expect(sent.generationConfig.thinkingConfig.thinkingLevel).toBe('MEDIUM');
+    expect(sent.toolConfig.functionCallingConfig.mode).toBe('AUTO');
+    const body = await res.json();
+    expect(body.model).toBe('gemini-3.8-flash');
+    expect(body.notice).toBeUndefined();
   });
 
   it('does not route "triad" to the daemon for a household that is not the Triad household', async () => {
@@ -200,7 +247,7 @@ describe('POST /api/chat', () => {
     expect(body.error).toMatch(/no text/);
   });
 
-  it('calls the current gemini-2.5-flash model on the Gemini fallback path', async () => {
+  it('calls the current gemini-3.6-flash model on the Gemini fallback path', async () => {
     authed();
     const fetchMock = vi.mocked(fetch);
     fetchMock
@@ -210,8 +257,9 @@ describe('POST /api/chat', () => {
     const res = await handler(req({ prompt: 'hi' }));
 
     expect(res.status).toBe(200);
-    expect(String(fetchMock.mock.calls[1][0])).toContain('gemini-2.5-flash');
+    expect(String(fetchMock.mock.calls[1][0])).toContain('gemini-3.6-flash');
     expect(String(fetchMock.mock.calls[1][0])).not.toContain('gemini-2.0-flash');
+    expect(String(fetchMock.mock.calls[1][0])).not.toContain('gemini-2.5-flash');
   });
 
   it('flags truncated responses instead of silently cutting off', async () => {
@@ -634,7 +682,7 @@ describe('POST /api/chat', () => {
     const res = await handler(req({ prompt: 'hi', enableTools: true }));
     expect(res.status).toBe(502);
     const body = await res.json();
-    expect(body.error).toContain('AI provider error');
+    expect(body.error).toMatch(/Google API key/i);
     // Fetch should not have been called a third time
     expect(vi.mocked(fetch).mock.calls).toHaveLength(2);
   });
@@ -734,12 +782,12 @@ describe('POST /api/chat', () => {
     const res = await handler(req({ prompt: 'hi', enableTools: true }));
     expect(res.status).toBe(429);
     const body = await res.json();
-    expect(body.error).toContain('AI provider error');
+    expect(body.error).toMatch(/rate-limited/i);
   });
 
-  it('caps actions at MAX_ACTIONS_PER_TURN (8) and records droppedActions for the excess', async () => {
+  it('caps actions at MAX_ACTIONS_PER_TURN (24) and records droppedActions for the excess', async () => {
     authed();
-    const tenToolUses = Array.from({ length: 10 }, (_, i) => ({
+    const tenToolUses = Array.from({ length: 26 }, (_, i) => ({
       type: 'tool_use',
       id: `tool_${i}`,
       name: 'addTask',
@@ -756,7 +804,7 @@ describe('POST /api/chat', () => {
     const res = await handler(req({ prompt: 'create 10 tasks', enableTools: true }));
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.actions).toHaveLength(8);
+    expect(body.actions).toHaveLength(24);
     expect(body.droppedActions).toBe(2);
   });
 

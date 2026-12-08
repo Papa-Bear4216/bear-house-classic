@@ -1,4 +1,5 @@
 import { parseHermesReply } from '@/lib/hermesReply';
+import { hermesModelIdForTier, type HermesModelTier } from '@/lib/hermesModels';
 import { buildSystemPrompt, extractClientSnapshot } from '@/lib/hermesPrompt';
 import { executeAction, type Action, type ActionType } from '@/lib/hermesActionExecutor';
 import { useOptionalBentoGrid } from '@/components/bento/BentoGridContext';
@@ -38,7 +39,18 @@ interface HermesResponse {
 }
 
 // ─── Action executor ─────────────────────────────────────────────────────────
-async function callHermes(history: { role: string; content: string }[], householdMembers: { id: string; name: string; role: string }[], currentUserName: string | undefined, modelTier: 'haiku' | 'sonnet', currentRole?: string | null, neutralMode?: boolean, currentModule?: string): Promise<HermesResponse> {
+function chatTimeoutSignal(): AbortSignal | undefined {
+  try {
+    if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+      return AbortSignal.timeout(70_000);
+    }
+  } catch {
+    // Older runtimes without AbortSignal.timeout still get a reply or a network error.
+  }
+  return undefined;
+}
+
+async function callHermes(history: { role: string; content: string }[], householdMembers: { id: string; name: string; role: string }[], currentUserName: string | undefined, modelTier: HermesModelTier, currentRole?: string | null, neutralMode?: boolean, currentModule?: string): Promise<HermesResponse> {
   try {
     const token = await getAccessToken();
     const systemPrompt = buildSystemPrompt(householdMembers, currentUserName, currentRole);
@@ -56,11 +68,16 @@ async function callHermes(history: { role: string; content: string }[], househol
         clientSnapshot: extractClientSnapshot(systemPrompt),
         enableTools: true,
         neutralMode: neutralMode === true,
-        maxTokens: 1200, // meal plans with recipes overran 600 and got cut off mid-JSON
-        model: modelTier === 'sonnet' ? 'claude-sonnet-5-5' : 'claude-haiku-5-5',
+        maxTokens: 4096, // several meal recipes plus shopping items overran 1200
+        model: hermesModelIdForTier(modelTier),
       }),
+      signal: chatTimeoutSignal(),
     });
-    if (!res.ok) return { text: 'Something went wrong. Try again.' };
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({} as { error?: unknown }));
+      const detail = typeof errBody?.error === 'string' ? errBody.error.trim() : '';
+      return { text: detail || 'Hermes could not complete that request. Try again.' };
+    }
     const data = await res.json();
     const rawText = (data.text || '').trim();
 
@@ -78,6 +95,9 @@ async function callHermes(history: { role: string; content: string }[], househol
       };
     }
 
+    if (typeof data.notice === 'string' && data.notice.trim()) {
+      result.text = result.text ? `${data.notice.trim()}\n\n${result.text}` : data.notice.trim();
+    }
     if (data.toolsDegraded) {
       const banner = '*(Hermes tools are temporarily in text mode; no actions were executed.)*';
       result.text = result.text ? `${result.text}\n\n${banner}` : banner;
@@ -89,7 +109,11 @@ async function callHermes(history: { role: string; content: string }[], househol
     }
 
     return result;
-  } catch {
+  } catch (e: unknown) {
+    const name = (e as { name?: string })?.name;
+    if (name === 'TimeoutError' || name === 'AbortError') {
+      return { text: 'Hermes took too long to answer. If Claude is out of quota, switch to Gemini in Settings → Hermes Reasoning and try again.' };
+    }
     return { text: 'Network error. Check your connection.' };
   }
 }
@@ -245,6 +269,7 @@ const HermesChat: React.FC = () => {
     setMessages(nextMessages);
     setLoading(true);
 
+    try {
     // The prompt reads the memory cache synchronously, so guarantee the cold
     // load (and any outbox retries) finish before creating a request.
     await ensureHermesMemoryLoaded();
@@ -255,12 +280,18 @@ const HermesChat: React.FC = () => {
       content: m.text.replace(/\n\n\*\((?:Some requested actions|Response was cut off).*?\)\*$/s, ''),
     }));
 
-    const response = await callHermes(history, householdMembers, currentUser?.name, hermesModelTier, currentRole, effectiveNeutralMode, bentoContext?.lastExpandedModule || undefined);
+    let response: HermesResponse;
+    try {
+      response = await callHermes(history, householdMembers, currentUser?.name, hermesModelTier, currentRole, effectiveNeutralMode, bentoContext?.lastExpandedModule || undefined);
+    } catch {
+      response = { text: 'Hermes hit an unexpected error. Try again.' };
+    }
 
     // Execute any actions
     const executed: ExecutedAction[] = [];
     const defaultPerson = currentUser?.name || householdMembers[0]?.name || 'General';
     const canControlDevices = currentUser?.canControlDevices ?? isAdult;
+    try {
     for (const action of response.actions || []) {
       if (!isAdult && (action.type === 'manageMember' || action.type === 'notifyPerson' || action.type === 'addBill' || action.type === 'markBillPaid' || action.type === 'clearWeekMeals')) {
         executed.push({ ...action, result: 'Permission denied (admin required)', ok: false });
@@ -307,6 +338,14 @@ const HermesChat: React.FC = () => {
         setMemoryCount(cachedHermesMemory().length);
       }
     }
+    } catch {
+      executed.push({
+        type: 'genericAction',
+        params: {},
+        result: 'An action failed before it finished. Check what was saved, then try again.',
+        ok: false,
+      });
+    }
 
     const assistantMsg: Message = {
       role: 'assistant',
@@ -316,9 +355,19 @@ const HermesChat: React.FC = () => {
     };
 
     setMessages(prev => [...prev, assistantMsg]);
-    setLoading(false);
     if (!open) setUnread(n => n + 1);
-    if (voiceOutput) voice.speak(response.text);
+    if (voiceOutput) {
+      try { voice.speak(response.text); } catch { /* speaking is optional */ }
+    }
+    } catch {
+      setMessages(prev => [...prev, {
+        role: 'assistant',
+        text: 'Hermes hit an unexpected error. Try again.',
+        ts: Date.now(),
+      }]);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const toggleListening = () => {

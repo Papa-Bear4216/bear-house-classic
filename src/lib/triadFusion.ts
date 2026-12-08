@@ -249,7 +249,11 @@ export async function executeTriadJsonPipeline<T = Record<string, unknown>>(
   const { signal, timeoutMs = 25000, headers = {} } = options;
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  let timedOut = false;
+  const timeoutId = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
 
   // Link external signal if provided
   if (signal) {
@@ -300,7 +304,12 @@ export async function executeTriadJsonPipeline<T = Record<string, unknown>>(
   } catch (err: unknown) {
     clearTimeout(timeoutId);
     if (err instanceof DOMException && err.name === 'AbortError') {
-      return { ok: false, error: 'Request aborted or timed out' };
+      return {
+        ok: false,
+        error: timedOut
+          ? 'Hermes took too long to answer. If Claude is out of quota, switch to Gemini in Settings → Hermes Reasoning and try again.'
+          : 'Request aborted',
+      };
     }
     const message = err instanceof Error ? err.message : String(err);
     return { ok: false, error: message };

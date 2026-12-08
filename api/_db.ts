@@ -8,6 +8,7 @@
  * docs/fix-family-data-rls.sql).
  */
 import { sha256Hex } from './_secureCompare.js';
+import { parseHermesModelTier, type HermesModelTier } from '../src/lib/hermesModels.js';
 
 const SUPABASE_URL = 'https://zjialvdolbkccduuwsck.supabase.co';
 
@@ -528,7 +529,7 @@ export async function dbAddHouseholdActivity(householdId: string, actorName: str
 }
 
 /** Set a household's Hermes chat model tier (service role, bypasses RLS) */
-export async function dbSetHermesModelTier(householdId: string, tier: 'haiku' | 'sonnet'): Promise<void> {
+export async function dbSetHermesModelTier(householdId: string, tier: HermesModelTier): Promise<void> {
   const serviceKey = process.env.SUPABASE_SERVICE_KEY!;
   const res = await fetch(
     `${SUPABASE_URL}/rest/v1/households?id=eq.${encodeURIComponent(householdId)}`,
@@ -541,7 +542,7 @@ export async function dbSetHermesModelTier(householdId: string, tier: 'haiku' | 
 }
 
 /** Get a household's Hermes chat model tier (service role, bypasses RLS). Defaults to 'haiku'. */
-export async function dbGetHermesModelTier(householdId: string): Promise<'haiku' | 'sonnet'> {
+export async function dbGetHermesModelTier(householdId: string): Promise<HermesModelTier> {
   const serviceKey = process.env.SUPABASE_SERVICE_KEY!;
   try {
     const res = await fetch(
@@ -550,7 +551,7 @@ export async function dbGetHermesModelTier(householdId: string): Promise<'haiku'
     );
     if (!res.ok) return 'haiku';
     const rows = await res.json() as any[];
-    return rows[0]?.hermes_model_tier === 'sonnet' ? 'sonnet' : 'haiku';
+    return parseHermesModelTier(rows[0]?.hermes_model_tier);
   } catch {
     return 'haiku';
   }

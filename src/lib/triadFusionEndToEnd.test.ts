@@ -306,6 +306,6 @@ describe('Triad Fusion End-to-End: JSON Pipeline Execution & Fault Handling', ()
     });
 
     expect(result.ok).toBe(false);
-    expect(result.error).toContain('Request aborted or timed out');
+    expect(result.error).toBe('Request aborted');
   });
 });

@@ -179,11 +179,11 @@ async function fetchGemini(
   if (opts?.responseMimeType) body.generationConfig.responseMimeType = opts.responseMimeType;
   if (opts?.responseSchema) body.generationConfig.responseSchema = opts.responseSchema;
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
   const res = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
   });
@@ -224,11 +224,11 @@ async function* streamGemini(
   if (opts?.responseMimeType) body.generationConfig.responseMimeType = opts.responseMimeType;
   if (opts?.responseSchema) body.generationConfig.responseSchema = opts.responseSchema;
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?key=${apiKey}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent`;
 
   const res = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
   });
@@ -273,9 +273,11 @@ async function* streamGemini(
           }
           try {
             const parsed = JSON.parse(payload);
-            if (parsed?.candidates?.[0]?.content?.parts?.[0]?.text) {
-              yield parsed.candidates[0].content.parts[0].text;
-            }
+            const parts = parsed?.candidates?.[0]?.content?.parts;
+            const textPart = Array.isArray(parts)
+              ? parts.find((p: any) => typeof p?.text === 'string' && p.thought !== true)
+              : undefined;
+            if (textPart?.text) yield textPart.text;
           } catch {
             // skip unrecognized chunks
           }
@@ -305,7 +307,8 @@ export async function fetchAi(
   anthropicKey?: string,
   geminiKey?: string,
 ): Promise<{ text: string; stopReason: string | null; usage: { cacheRead: number; cacheCreated: number } }> {
-  if (anthropicKey) {
+  const preferGemini = model.startsWith('gemini-');
+  if (anthropicKey && !preferGemini) {
     try {
       return await fetchClaude(model, system, messages, maxTokens, anthropicKey);
     } catch (e) {
@@ -313,11 +316,11 @@ export async function fetchAi(
     }
   }
   if (geminiKey) {
-    const geminiModel = model.startsWith('gemini-') ? model : GEMINI_MODEL;
+    const geminiModel = preferGemini ? model : GEMINI_MODEL;
     const result = await fetchGemini(geminiModel, system, messages, maxTokens, geminiKey);
     return { text: result.text, stopReason: null, usage: { cacheRead: 0, cacheCreated: 0 } };
   }
-  throw new Error('No AI key configured');
+  throw new Error(preferGemini ? 'Gemini API key not configured' : 'No AI key configured');
 }
 
 /** Streaming: yields text deltas from Claude or Gemini. Falls back across providers
@@ -333,7 +336,8 @@ export async function* fetchAiStream(
   anthropicKey?: string,
   geminiKey?: string,
 ): AsyncIterableIterator<string> {
-  if (anthropicKey) {
+  const preferGemini = model.startsWith('gemini-');
+  if (anthropicKey && !preferGemini) {
     try {
       yield* streamClaude(model, system, messages, maxTokens, anthropicKey);
       return;
@@ -342,9 +346,9 @@ export async function* fetchAiStream(
     }
   }
   if (geminiKey) {
-    const geminiModel = model.startsWith("gemini-") ? model : GEMINI_MODEL;
+    const geminiModel = preferGemini ? model : GEMINI_MODEL;
     yield* streamGemini(geminiModel, system, messages, maxTokens, geminiKey);
     return;
   }
-  throw new Error("No AI key configured");
+  throw new Error(preferGemini ? 'Gemini API key not configured' : 'No AI key configured');
 }

@@ -121,7 +121,7 @@ export const VoiceUnlockBodySchema = z.object({
 });
 
 export const HermesModelTierBodySchema = z.object({
-  tier: z.enum(['haiku', 'sonnet']),
+  tier: z.enum(['haiku', 'sonnet', 'gemini-flash', 'gemini-pro']),
 });
 
 // Allowlist of HA service domains/services Hermes can call — deliberately

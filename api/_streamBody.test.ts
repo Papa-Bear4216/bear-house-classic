@@ -91,7 +91,7 @@ describe('server/streamBody.fetchAi (non-streaming)', () => {
     expect(result.text).toBe('hello from gemini');
     const geminiUrl = (fetchMock.mock.calls[1][0] as string);
     expect(geminiUrl).toContain('generativelanguage.googleapis.com');
-    expect(geminiUrl).toContain('gemini-2.5-flash');
+    expect(geminiUrl).toContain('gemini-3.6-flash');
   });
 
   it('throws when no key is configured', async () => {
@@ -133,7 +133,7 @@ describe('server/streamBody.fetchAiStream (streaming)', () => {
     expect(chunks).toEqual(['hello ', 'from gemini']);
     const geminiUrl = (fetchMock.mock.calls[1][0] as string);
     expect(geminiUrl).toContain('streamGenerateContent');
-    expect(geminiUrl).toContain('gemini-2.5-flash');
+    expect(geminiUrl).toContain('gemini-3.6-flash');
   });
 
   it('throws when no key is configured for streaming', async () => {

@@ -312,6 +312,7 @@ describe('Triad Fusion System: JSON Pipeline error paths', () => {
       { prompt: 'test' },
       { timeoutMs: 5 }
     );
-    expect(result).toEqual({ ok: false, error: 'Request aborted or timed out' });
+    expect(result.ok).toBe(false);
+    expect(result.error).toMatch(/took too long to answer/);
   });
 });
