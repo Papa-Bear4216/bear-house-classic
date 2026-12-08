@@ -155,4 +155,122 @@ describe('PR 10: hermes-actions & morning digest (A11, A20, A26)', () => {
     );
     expect(undo2.status).toBe(409);
   });
+
+  it.each(['approve', 'reject'] as const)('does not %s an action that is no longer pending review', async (op) => {
+    const action = makeAction({ decision: 'auto' });
+    const baseDeps = makeDeps(
+      { householdId: 'hh-1', memberId: 'm-parent-a', role: 'admin', canControlDevices: true },
+      [action],
+    );
+    let updateCalls = 0;
+    let writeCalls = 0;
+    const handler = createHermesActionsHandler({
+      ...baseDeps,
+      updateAction: async (id, patch) => {
+        updateCalls += 1;
+        return baseDeps.updateAction!(id, patch);
+      },
+      upsertItem: async () => {
+        writeCalls += 1;
+        return [];
+      },
+    });
+
+    const res = await handler(
+      new Request('https://example.test/api/hermes-actions', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer tok-a', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ op, actionId: action.id }),
+      }),
+    );
+
+    expect(res.status).toBe(409);
+    expect(action.decision).toBe('auto');
+    expect(updateCalls).toBe(0);
+    expect(writeCalls).toBe(0);
+  });
+
+  it('does not mark a fallback digest delivered when it has no persisted id', async () => {
+    const action = makeAction({ decision: 'proposal' });
+    const baseDeps = makeDeps(
+      { householdId: 'hh-1', memberId: 'm-parent-a', role: 'admin', canControlDevices: true },
+      [action],
+    );
+    let markCalls = 0;
+    const handler = createHermesActionsHandler({
+      ...baseDeps,
+      getSettings: async () => ({
+        household_id: 'hh-1',
+        timezone: 'America/Chicago',
+        pass_cadence: 'nightly',
+        autonomy: 'safe_auto',
+        minors_cloud: 'masked',
+        shared_lists_from_private_sources: false,
+        local_model_enabled: false,
+        daily_token_cap: 60000,
+        created_at: '2026-12-08T00:00:00Z',
+        updated_at: '2026-12-08T00:00:00Z',
+      }),
+      getMemberSettings: async () => ({
+        member_id: 'm-parent-a',
+        household_id: 'hh-1',
+        email_visibility: 'owner',
+        morning_push: true,
+        morning_push_local_time: '06:30',
+        private_mode: false,
+        on_device_unsure: 'cloud',
+        raw_email_retention: 'purge_after_extract',
+        own_page_access: 'by_role',
+        created_at: '2026-12-08T00:00:00Z',
+        updated_at: '2026-12-08T00:00:00Z',
+      }),
+      markDigestPushed: async () => {
+        markCalls += 1;
+      },
+    });
+
+    const res = await handler(
+      new Request('https://example.test/api/hermes-actions?deliver=1', {
+        headers: { Authorization: 'Bearer tok-a' },
+      }),
+    );
+    const body = (await res.json()) as {
+      digest: { id?: string; push_after: string | null } | null;
+      pushDue: boolean;
+    };
+
+    expect(res.status).toBe(200);
+    expect(body.digest?.id).toBeUndefined();
+    expect(body.digest?.push_after).toBe('2026-12-08T12:30:00.000Z');
+    expect(body.pushDue).toBe(false);
+    expect(markCalls).toBe(0);
+  });
+
+  it('moves the undo target key along with a shared private item', async () => {
+    const action = makeAction();
+    const baseDeps = makeDeps(
+      { householdId: 'hh-1', memberId: 'm-parent-a', role: 'admin', canControlDevices: true },
+      [action],
+    );
+    const handler = createHermesActionsHandler({
+      ...baseDeps,
+      dbGetKey: async () => [{ id: 'hp-1', title: 'TEST Bright Smiles appointment' }],
+    });
+
+    const res = await handler(
+      new Request('https://example.test/api/hermes-actions', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer tok-a', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ op: 'share', actionId: action.id }),
+      }),
+    );
+    const body = (await res.json()) as { action: HermesActionRow };
+
+    expect(res.status).toBe(200);
+    expect(body.action.target_key).toBe('familyos_appointments');
+    expect(body.action.undo_payload).toEqual({
+      ...action.undo_payload,
+      targetKey: 'familyos_appointments',
+    });
+  });
 });

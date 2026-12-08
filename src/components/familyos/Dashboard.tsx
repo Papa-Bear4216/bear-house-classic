@@ -19,7 +19,6 @@ import MemberProfileModal from './MemberProfileModal';
 import ActivityFeed from './ActivityFeed';
 import AdhdFocusHero from './AdhdFocusHero';
 import MobileDailyDeck from './MobileDailyDeck';
-import HermesPickupsCard from './HermesPickupsCard';
 import MobileActionWheel from './MobileActionWheel';
 import { getDailySuggestion } from '@/lib/dailySuggestion';
 import FocusMode from './FocusMode';
@@ -502,7 +501,6 @@ Ensure the tone is supportive, specific, and ADHD-friendly (no fluff, clear acti
       ) : (
         <>
           {/* Mobile Daily Deck (3-moment swipe) */}
-          <HermesPickupsCard />
           <MobileDailyDeck
             focusCard={focusHero}
             upcoming={stats.upcoming}

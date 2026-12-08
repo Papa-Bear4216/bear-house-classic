@@ -171,7 +171,7 @@ export function createHermesActionsHandler(deps: HermesActionsDeps = {}) {
       }
 
       const pushDue =
-        !!digest &&
+        !!digest?.id &&
         !!digest.push_after &&
         Date.parse(digest.push_after) <= nowMs &&
         !digest.pushed_at &&
@@ -198,6 +198,9 @@ export function createHermesActionsHandler(deps: HermesActionsDeps = {}) {
     const action = await getActionById(caller.householdId, actionId);
     if (!action || !canMemberSeeAction({ id: caller.memberId, role: caller.role }, memberSettings, action)) {
       return notFound('Action not found');
+    }
+    if ((op === 'approve' || op === 'reject') && action.decision !== 'proposal') {
+      return errJson('Action is no longer pending review', 409);
     }
 
     const memberRow = await getMemberById(caller.memberId).catch(() => null);
@@ -319,11 +322,15 @@ export function createHermesActionsHandler(deps: HermesActionsDeps = {}) {
       }
     }
 
+    const prevUndo = (action.undo_payload ?? null) as Record<string, unknown> | null;
     const shared = await updateAction(action.id, {
       visibility: 'household',
       shared_at: nowIso,
       shared_by: caller.memberId,
       target_key: nextTargetKey,
+      undo_payload: prevUndo && nextTargetKey !== action.target_key
+        ? { ...prevUndo, targetKey: nextTargetKey }
+        : action.undo_payload,
     });
     await addActivity(
       caller.householdId,

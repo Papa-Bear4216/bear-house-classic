@@ -93,3 +93,9 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Added `api/hermes-actions.ts` (`GET` visible digest/actions + `?deliver=1`, `POST` `undo`/`approve`/`reject`/`share`), `api/_hermesDb.ts` query helpers, `src/lib/hermesPickups.ts` (foreground delivery + Web/Capacitor local notification), and `src/components/familyos/HermesPickupsCard.tsx` mounted on `Dashboard.tsx` and `MobileDailyDeck.tsx`.
 - Verified A11, A13, A20, A26, `Dashboard.test.ts`, and `MobileDailyDeck.test.ts` (20/20 passing); `typecheck`, `lint`, `build`, `check:api` all clean.
 - Enabled `gitar auto-apply:on` on PRs #82-#90.
+
+## 2026-12-08 — Gitar — Hermes Pickups lifecycle hardening
+**Metrics:** Gitar · tokens `not metered` · wall time `not metered` · 4 files
+- Removed the extra dashboard-level HermesPickupsCard mount; it remains inside MobileDailyDeck.
+- Prevented approve/reject on actions no longer in `proposal`, limited push delivery to persisted digests, and kept shared-item undo targets aligned with moved items.
+- Added focused API tests for stale decisions, fallback digest delivery, and shared-item undo behavior. Validation and commit were blocked because terminal execution was unavailable in this session.
