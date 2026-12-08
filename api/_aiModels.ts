@@ -2,20 +2,25 @@
  * Shared AI model constants.
  *
  * Single source of truth for every AI-calling route. When a model deprecates,
- * edit here and every route picks up the change on next deploy.
+ * edit src/lib/hermesModels.ts and every route picks up the change on next deploy.
  *
- * chat.ts already had these as module-local constants — extracted so
- * briefing.ts, secretary.ts, vision.ts, and gmail-suggestions.ts can align
- * instead of each maintaining their own dead-string copies.
- *
- * Verified 2026-09-27.
+ * Gemini ids verified against Google's deprecations page on 2026-12-08.
+ * gemini-2.5-flash and gemini-2.5-pro are deprecated; see hermesModels.ts.
  */
 
-export const GEMINI_MODEL = 'gemini-2.5-flash';
+import { HERMES_TIER_MODELS } from '../src/lib/hermesModels.js';
+
+export {
+  GEMINI_FLASH_MODEL as GEMINI_MODEL,
+  GEMINI_PRO_MODEL,
+  HERMES_TIER_MODELS,
+  parseHermesModelTier,
+  type HermesModelTier,
+} from '../src/lib/hermesModels.js';
 
 export const CLAUDE_MODELS = {
-  haiku: 'claude-haiku-5-5',
-  sonnet: 'claude-sonnet-5-5',
+  haiku: HERMES_TIER_MODELS.haiku,
+  sonnet: HERMES_TIER_MODELS.sonnet,
 } as const;
 
 export type ClaudeModelTier = keyof typeof CLAUDE_MODELS;

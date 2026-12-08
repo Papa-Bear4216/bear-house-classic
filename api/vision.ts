@@ -7,6 +7,7 @@ import { checkRateLimit } from './_rateLimit.js';
 import { parseBody, VisionBodySchema } from './_schemas.js';
 import { json as j, serverError } from './_responseHelpers.js';
 import { handleCorsPreflight } from './_cors.js';
+import { GEMINI_MODEL } from './_aiModels.js';
 
 async function callGeminiVision(
   imageBase64: string,
@@ -16,10 +17,10 @@ async function callGeminiVision(
 ): Promise<string> {
   const mimeType = mediaType || 'image/jpeg';
   const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
     {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify({
         contents: [
           {
@@ -70,6 +71,11 @@ export default async function handler(req: Request): Promise<Response> {
   const parsed = parseBody(VisionBodySchema, rawBody);
   if (!parsed.ok) return j({ error: parsed.error }, 400);
   const { imageBase64, mediaType, prompt, provider } = parsed.data;
+  if (provider === 'gemini' && !geminiKey) {
+    return j({
+      error: 'Gemini is selected for this scan, but no Google API key is configured. Add one in Settings → Household AI Keys, or set GEMINI_API_KEY on the server.',
+    }, 503);
+  }
   const preferGemini = provider === 'gemini' && !!geminiKey;
 
   // Primary: Claude Sonnet

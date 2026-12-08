@@ -28,6 +28,12 @@ vi.mock('./_rateLimit.js', () => ({
 vi.mock('./_aiModels.js', () => ({
   HERMES_SYSTEM_PROMPT: 'You are Hermes, the Bear House family assistant. Hard rules apply.',
   CLAUDE_MODELS: { haiku: 'claude-haiku-5-5', sonnet: 'claude-sonnet-5-5' },
+  HERMES_TIER_MODELS: {
+    haiku: 'claude-haiku-5-5',
+    sonnet: 'claude-sonnet-5-5',
+    'gemini-flash': 'gemini-3.6-flash',
+    'gemini-pro': 'gemini-3.8-flash',
+  },
 }));
 
 import { resolveChatInput } from './_postChat.js';

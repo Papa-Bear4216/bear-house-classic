@@ -13,7 +13,9 @@ export async function resolveAiKeys(householdId: string): Promise<{
   geminiKey: string | undefined;
 }> {
   const sharedAnthropic = process.env.ANTHROPIC_API_KEY;
-  const sharedGemini = process.env.GEMINI_API_KEY;
+  // GEMINI_API_KEY is the project convention. GOOGLE_GENERATIVE_AI_API_KEY is
+  // accepted so a Vercel project that followed the AI SDK name still works.
+  const sharedGemini = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
 
   const stored = await dbGetHouseholdKeys(householdId);
 

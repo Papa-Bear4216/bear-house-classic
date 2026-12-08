@@ -24,6 +24,7 @@ import { ThemeToggle } from './ThemeToggle';
 import { HOME_LOCATION_CHANGED_EVENT } from './WeatherWidget';
 import { FeatureSwitchboardPanel } from './FeatureSwitchboardPanel';
 import type { SettingsIntent } from '@/lib/connectionHealth';
+import { aiProviderLabel } from '@/lib/hermesModels';
 
 interface Props {
   open: boolean;
@@ -273,7 +274,7 @@ type Tab = 'general' | 'integrations' | 'switchboard' | 'family';
 
 const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialIntegration }) => {
   const formFieldId = useId();
-  const { currentUser, currentRole, householdMembers, householdId } = useAppContext();
+  const { currentUser, currentRole, householdMembers, householdId, hermesModelTier } = useAppContext();
   const isAdmin = currentRole === 'superadmin' || currentRole === 'admin';
 
   const [coreNav, setCoreNav] = useState<TopModule[]>(() =>
@@ -476,6 +477,9 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
                   </div>
                   <div className="divide-y divide-slate-700/50">
                     <KeyRow label="Claude" placeholder="sk-ant-..." value={apiKey} onChange={setApiKey} show={showKey} onToggleShow={() => setShowKey(!showKey)} accentClass="focus:border-amber-500" />
+                    <p className="px-4 py-2 text-xs text-slate-500">
+                      This device key is not used by Hermes. Hermes uses the household keys below, or the server keys.
+                    </p>
                   </div>
                 </div>
               )}
@@ -495,7 +499,7 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
               <label htmlFor={formFieldId + '-div-div-classname-text-1'} aria-label="AI Features" className={`flex items-center justify-between rounded-xl border px-5 py-4 cursor-pointer transition ${settings.aiEnabled ? 'border-indigo-500/50 bg-indigo-950/30' : 'border-slate-700 bg-slate-900'}`}>
                 <span>
                   <span className="block text-white font-medium">AI Features</span>
-                  <span className="block text-xs text-slate-400 mt-0.5">{settings.aiEnabled ? 'On — Claude is active' : 'Off — no AI calls'}</span>
+                  <span className="block text-xs text-slate-400 mt-0.5">{settings.aiEnabled ? `On — ${aiProviderLabel(hermesModelTier)} is active` : 'Off — no AI calls'}</span>
                 </span>
                 <div className={`w-12 h-6 rounded-full relative transition-colors ${settings.aiEnabled ? 'bg-indigo-600' : 'bg-slate-700'}`}>
                   <div className={`absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all ${settings.aiEnabled ? 'left-7' : 'left-1'}`} />

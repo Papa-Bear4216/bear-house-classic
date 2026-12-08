@@ -8,12 +8,15 @@ import { parseBody, ChatBodySchema } from './_schemas.js';
 import { json as j, serverError } from './_responseHelpers.js';
 
 import { handleCorsPreflight } from './_cors.js';
-import { CLAUDE_MODELS, GEMINI_MODEL as DEFAULT_GEMINI_MODEL, HERMES_SYSTEM_PROMPT } from './_aiModels.js';
+import { GEMINI_MODEL as DEFAULT_GEMINI_MODEL, HERMES_SYSTEM_PROMPT } from './_aiModels.js';
 import { handleStreamingChat } from './_streamChat.js';
 import { guardUnbackedSuccess } from './_claimGuard.js';
 import { HERMES_TOOLS, isValidCall, sanitizeToolParams, type ToolDefinition } from './_hermesTools.js';
 import { buildHermesContext } from './_hermesContext.js';
 import { resolveHermesModel } from './_hermesRouting.js';
+import { coerceGeminiArgs, geminiThinkingConfig, toGeminiFunctionDeclarations } from './_geminiTools.js';
+import { claudeFailureText, geminiFailureText, GEMINI_KEY_MISSING } from './_providerErrors.js';
+import { isGeminiModel } from '../src/lib/hermesModels.js';
 
 export { HERMES_SYSTEM_PROMPT } from './_aiModels.js';
 
@@ -26,7 +29,8 @@ export { HERMES_SYSTEM_PROMPT } from './_aiModels.js';
 // } as const;
 const GEMINI_MODEL = DEFAULT_GEMINI_MODEL;
 const PROVIDER_TIMEOUT_MS = 30_000;
-export const MAX_ACTIONS_PER_TURN = 8;
+// Three days of meals plus their shopping items needs more than a handful of calls.
+export const MAX_ACTIONS_PER_TURN = 24;
 
 export const NON_ADMIN_ALLOWED_TOOLS = new Set([
   'addTask',
@@ -187,6 +191,7 @@ async function callGemini(
   messages: ChatMessage[],
   system: string,
   apiKey: string,
+  model: string,
   maxTokens: number,
   jsonMode: boolean,
   tools?: ToolDefinition[],
@@ -209,20 +214,12 @@ async function callGemini(
   }));
 
   const functionDeclarations = tools && tools.length > 0
-    ? tools
-        .filter((t) => t.name !== 'genericAction')
-        .map((t) => {
-          const hasProps = t.input_schema.properties && Object.keys(t.input_schema.properties).length > 0;
-          return {
-            name: t.name,
-            description: t.description,
-            ...(hasProps ? { parameters: t.input_schema } : {}),
-          };
-        })
+    ? toGeminiFunctionDeclarations(tools)
     : undefined;
+  const thinking = geminiThinkingConfig(model);
 
   const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
     {
       method: 'POST',
       headers: {
@@ -232,9 +229,13 @@ async function callGemini(
       body: JSON.stringify({
         systemInstruction: system ? { parts: [{ text: system }] } : undefined,
         contents,
-        ...(functionDeclarations ? { tools: [{ functionDeclarations }] } : {}),
+        ...(functionDeclarations ? {
+          tools: [{ functionDeclarations }],
+          toolConfig: { functionCallingConfig: { mode: 'AUTO' } },
+        } : {}),
         generationConfig: {
           maxOutputTokens: maxTokens,
+          ...(thinking ? { thinkingConfig: thinking } : {}),
           ...(jsonMode ? { responseMimeType: 'application/json' } : {}),
         },
       }),
@@ -243,9 +244,11 @@ async function callGemini(
   );
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
-    if (res.status === 400 && functionDeclarations && (errText.includes('INVALID_ARGUMENT') || /schema|tool|functionDeclaration|parameter/i.test(errText))) {
+    // Only drop tools when Gemini rejects the declarations themselves. A thinking
+    // or auth 400 must not silently turn a meal-plan request into plain text.
+    if (res.status === 400 && functionDeclarations && /schema|functionDeclaration|parameters|tool/i.test(errText)) {
       console.warn('[Gemini] Tool schema rejected with 400, downgrading to text-only:', errText.slice(0, 200));
-      const fallback = await callGemini(messages, system, apiKey, maxTokens, jsonMode, undefined, allowedTools, isAdmin);
+      const fallback = await callGemini(messages, system, apiKey, model, maxTokens, jsonMode, undefined, allowedTools, isAdmin);
       return { ...fallback, toolsDegraded: true };
     }
     throw new ProviderError(`Gemini ${res.status}`, res.status, errText.slice(0, 300));
@@ -258,7 +261,7 @@ async function callGemini(
     ? candidate.content.parts
     : [];
   const text = parts
-    .filter((p: any) => typeof p?.text === 'string')
+    .filter((p: any) => typeof p?.text === 'string' && p.thought !== true)
     .map((p: any) => p.text)
     .join('');
 
@@ -274,8 +277,7 @@ async function callGemini(
         continue;
       }
       const name = p.functionCall.name;
-      const raw = p.functionCall.args;
-      const args = raw === undefined ? {} : raw;
+      const args = coerceGeminiArgs(p.functionCall.args);
       if (isValidCall(name, args, allowedTools, isAdmin)) {
         actions.push({
           type: name,
@@ -417,7 +419,7 @@ The current user is a child member of the family. Keep answers age-appropriate, 
   // The getter itself defaults to 'haiku'; the extra guards are belt-and-braces.
   const tier = await dbGetHermesModelTier(householdId).catch(() => 'haiku' as const);
   const lastUserMsg = [...messages].reverse().find(m => m.role === 'user')?.content || prompt || '';
-  const chosenModel = resolveHermesModel(lastUserMsg, model, tier as keyof typeof CLAUDE_MODELS);
+  const chosenModel = resolveHermesModel(lastUserMsg, model, tier);
   let memoryFactsCount = 0;
   if (surface) {
     const context = await buildHermesContext({
@@ -448,8 +450,13 @@ The current user is a child member of the family. Keep answers age-appropriate, 
   const { anthropicKey, geminiKey } = await resolveAiKeys(householdId);
   if (!anthropicKey && !geminiKey) return serverError('API key not configured.', 'chat');
 
+  const wantsGemini = isGeminiModel(chosenModel);
+  if (wantsGemini && !geminiKey) return j({ error: GEMINI_KEY_MISSING }, 503);
+
   let usedGeminiFallback = false;
-  if (anthropicKey) {
+  let fallbackNotice: string | undefined;
+  let geminiModel = wantsGemini ? chosenModel : GEMINI_MODEL;
+  if (!wantsGemini && anthropicKey) {
     try {
       const { text, actions, stopReason, usage, truncated, droppedActions } = await callClaude(
         messages, effectiveSystem, anthropicKey, chosenModel, tokens, wantJson, scopedTools, allowedTools, effectiveIsAdmin
@@ -500,22 +507,24 @@ The current user is a child member of the family. Keep answers age-appropriate, 
       });
     } catch (e: any) {
       const status = e instanceof ProviderError ? e.status : 0;
-      console.error('[Chat] Claude provider error:', status, e instanceof ProviderError ? e.detail : e?.message);
+      const detail = e instanceof ProviderError ? e.detail : (e?.message || '');
+      console.error('[Chat] Claude provider error:', status, detail);
       if (!geminiKey) {
-        // No fallback configured: surface the provider's own status when we
-        // have one (old contract), else a 500. Timeouts land here as 500s.
-        if (status) return j({ error: e.detail || e.message }, status);
-        return serverError(e?.message || 'Network error', 'chat:claude', e);
+        const message = claudeFailureText(status, detail, false);
+        if (status) return j({ error: message }, status);
+        return serverError(message, 'chat:claude', e);
       }
-      // Otherwise fall through to Gemini below.
       usedGeminiFallback = true;
+      fallbackNotice = claudeFailureText(status, detail, true);
+      geminiModel = GEMINI_MODEL;
     }
   }
 
-  // Fallback to Gemini if Claude is unavailable, errored, or unconfigured
+  // Gemini is the selected model, the only configured provider, or the fallback
+  // after Claude failed (quota, rate limit, credit, or any other provider error).
   try {
     const { text, actions, truncated, droppedActions, toolsDegraded } = await callGemini(
-      messages, effectiveSystem, geminiKey!, tokens, wantJson, scopedTools, allowedTools, effectiveIsAdmin
+      messages, effectiveSystem, geminiKey!, geminiModel, tokens, wantJson, scopedTools, allowedTools, effectiveIsAdmin
     );
     if (!text && actions.length === 0) {
       if (droppedActions > 0) {
@@ -528,7 +537,8 @@ The current user is a child member of the family. Keep answers age-appropriate, 
         return j({
           text: 'I attempted to perform an action, but it could not be validated or was cut off.',
           actions: [],
-          hermesMeta: { ...hermesMeta, model: GEMINI_MODEL, droppedActions, ...(toolsDegraded ? { toolsDegraded: true } : {}) },
+          ...(fallbackNotice ? { notice: fallbackNotice } : {}),
+          hermesMeta: { ...hermesMeta, model: geminiModel, droppedActions, ...(toolsDegraded ? { toolsDegraded: true } : {}) },
           truncated: true,
           droppedActions,
         });
@@ -539,7 +549,7 @@ The current user is a child member of the family. Keep answers age-appropriate, 
       await dbLogHermesRepair(householdId, {
         surface: surface || 'api',
         issueType: 'tool_degraded',
-        detail: `providerFallback=${usedGeminiFallback}; toolsDegraded=${!!toolsDegraded}; droppedActions=${droppedActions}; model=${GEMINI_MODEL}`,
+        detail: `providerFallback=${usedGeminiFallback}; toolsDegraded=${!!toolsDegraded}; droppedActions=${droppedActions}; model=${geminiModel}`,
         actionTaken: usedGeminiFallback && !toolsDegraded && droppedActions === 0
           ? 'Recovered the turn with the configured Gemini fallback'
           : 'Returned a response with available provider and validated actions',
@@ -550,9 +560,10 @@ The current user is a child member of the family. Keep answers age-appropriate, 
     if (guardedG.guarded) console.warn('[chat] gemini reply claimed success with no action; replaced');
     return j({
       text: guardedG.text,
-      hermesMeta: { ...hermesMeta, ...(guardedG.guarded ? { unbackedClaim: true } : {}), model: GEMINI_MODEL, ...(toolsDegraded ? { toolsDegraded: true } : {}), ...(droppedActions > 0 ? { droppedActions } : {}) },
+      hermesMeta: { ...hermesMeta, ...(guardedG.guarded ? { unbackedClaim: true } : {}), model: geminiModel, ...(toolsDegraded ? { toolsDegraded: true } : {}), ...(droppedActions > 0 ? { droppedActions } : {}) },
       ...(useTools ? { actions } : (actions.length > 0 ? { actions } : {})),
-      model: GEMINI_MODEL,
+      ...(fallbackNotice ? { notice: fallbackNotice } : {}),
+      model: geminiModel,
       ...(wantJson ? { format: 'json' } : {}),
       ...(truncated ? { truncated: true } : {}),
       ...(droppedActions > 0 ? { droppedActions } : {}),
@@ -560,7 +571,9 @@ The current user is a child member of the family. Keep answers age-appropriate, 
     });
   } catch (e: any) {
     console.error('[Chat] Gemini provider error:', e?.message || e);
-    const status = e instanceof ProviderError && (e.status === 429 || e.status === 503) ? e.status : 502;
-    return j({ error: 'AI provider error. Please try again in a moment.' }, status);
+    const status = e instanceof ProviderError ? e.status : 0;
+    const detail = e instanceof ProviderError ? e.detail : (e?.message || '');
+    const http = status === 429 || status === 503 ? status : 502;
+    return j({ error: geminiFailureText(status, detail) }, http);
   }
 }

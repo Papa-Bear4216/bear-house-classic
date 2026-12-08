@@ -166,11 +166,28 @@ describe('HermesChat', () => {
     expect(h.host.textContent).toContain('Permission denied (admin required)');
   });
 
+  it('sends the selected Gemini model', async () => {
+    deps.tier = 'gemini-flash';
+    await openChat();
+    await sendMessage('Plan three dinners');
+    expect(JSON.parse(deps.request.mock.calls[0][1].body).model).toBe('gemini-3.6-flash');
+  });
+
+  it('shows the server error text instead of a generic failure', async () => {
+    deps.request.mockResolvedValueOnce(Response.json(
+      { error: 'Claude is out of quota or rate-limited, and no Gemini key is configured.' },
+      { status: 429 },
+    ));
+    await openChat();
+    await sendMessage('plan dinners');
+    expect(h.host.textContent).toContain('Claude is out of quota or rate-limited');
+  });
+
   it('reports a server error and a network error in the chat', async () => {
     deps.request.mockResolvedValueOnce(new Response(null, { status: 500 }));
     await openChat();
     await sendMessage('hello');
-    expect(h.host.textContent).toContain('Something went wrong. Try again.');
+    expect(h.host.textContent).toContain('Hermes could not complete that request. Try again.');
     deps.request.mockRejectedValueOnce(new Error('offline'));
     await sendMessage('hello again');
     expect(h.host.textContent).toContain('Network error. Check your connection.');
