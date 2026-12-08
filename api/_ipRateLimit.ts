@@ -6,6 +6,8 @@ interface IpRateState {
   windowStart: number;
 }
 
+const fallbackBuckets = new Map<string, IpRateState>();
+
 export function extractClientIp(req: Request): string {
   const vercel = req.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim();
   if (vercel) return vercel;
@@ -18,6 +20,25 @@ export function extractClientIp(req: Request): string {
   return 'unknown';
 }
 
+function checkMemoryFallback(
+  key: string,
+  limit: number,
+  windowMs: number,
+  now: number,
+): { allowed: true } | { allowed: false; retryAfterSeconds: number } {
+  const state = fallbackBuckets.get(key);
+  if (!state || now - state.windowStart >= windowMs) {
+    fallbackBuckets.set(key, { count: 1, windowStart: now });
+    return { allowed: true };
+  }
+  if (state.count >= limit) {
+    const retryAfterSeconds = Math.max(1, Math.ceil((windowMs - (now - state.windowStart)) / 1000));
+    return { allowed: false, retryAfterSeconds };
+  }
+  fallbackBuckets.set(key, { count: state.count + 1, windowStart: state.windowStart });
+  return { allowed: true };
+}
+
 export async function checkIpRateLimit(
   ip: string,
   bucket: string,
@@ -26,18 +47,22 @@ export async function checkIpRateLimit(
   now = Date.now(),
 ): Promise<{ allowed: true } | { allowed: false; retryAfterSeconds: number }> {
   const hashedIp = await sha256Hex(ip || 'unknown');
-  const state = await dbGetIpRateLimit(bucket, hashedIp);
+  try {
+    const state = await dbGetIpRateLimit(bucket, hashedIp);
 
-  if (!state || now - state.windowStart >= windowMs) {
-    await dbSetIpRateLimit(bucket, hashedIp, { count: 1, windowStart: now });
+    if (!state || now - state.windowStart >= windowMs) {
+      await dbSetIpRateLimit(bucket, hashedIp, { count: 1, windowStart: now });
+      return { allowed: true };
+    }
+
+    if (state.count >= limit) {
+      const retryAfterSeconds = Math.max(1, Math.ceil((windowMs - (now - state.windowStart)) / 1000));
+      return { allowed: false, retryAfterSeconds };
+    }
+
+    await dbSetIpRateLimit(bucket, hashedIp, { count: state.count + 1, windowStart: state.windowStart });
     return { allowed: true };
+  } catch {
+    return checkMemoryFallback(`${bucket}:${hashedIp}`, limit, windowMs, now);
   }
-
-  if (state.count >= limit) {
-    const retryAfterSeconds = Math.max(1, Math.ceil((windowMs - (now - state.windowStart)) / 1000));
-    return { allowed: false, retryAfterSeconds };
-  }
-
-  await dbSetIpRateLimit(bucket, hashedIp, { count: state.count + 1, windowStart: state.windowStart });
-  return { allowed: true };
 }

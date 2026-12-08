@@ -4,10 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   buttonByText,
   click,
+  hasButton,
   renderEl,
   setupHarness,
   teardownHarness,
-  typeInto,
+  typeIntoTextarea,
   type Harness,
 } from '@/test/renderHarness';
 
@@ -85,8 +86,8 @@ describe('CalmReplyChecker & CoParentDeck integration', () => {
     expect(h.host.textContent).toContain('Teacher / School');
     expect(h.host.textContent).toContain('Brief, Informative, Friendly, Firm');
 
-    const textarea = h.host.querySelector('textarea') as unknown as HTMLInputElement;
-    await typeInto(textarea, 'TEST_DRAFT You never reply to my emails!!!');
+    const textarea = h.host.querySelector('textarea') as HTMLTextAreaElement;
+    await typeIntoTextarea(textarea, 'TEST_DRAFT You never reply to my emails!!!');
     await click(buttonByText(h.host, 'Make it calm'));
 
     expect(h.host.textContent).toContain('TEST_CALM_TEACHER_REPLY');
@@ -129,8 +130,8 @@ describe('CalmReplyChecker & CoParentDeck integration', () => {
     await renderEl(h, createElement(CalmReplyChecker, { surface: 'public', showPrivacyNotice: true }));
     expect(h.host.textContent).toContain('nothing you paste is stored or logged');
 
-    const textarea = h.host.querySelector('textarea') as unknown as HTMLInputElement;
-    await typeInto(textarea, 'TEST_PUBLIC_DRAFT');
+    const textarea = h.host.querySelector('textarea') as HTMLTextAreaElement;
+    await typeIntoTextarea(textarea, 'TEST_PUBLIC_DRAFT');
     await click(buttonByText(h.host, 'Make it calm'));
 
     expect(deps.getAccessToken).not.toHaveBeenCalled();
@@ -141,13 +142,44 @@ describe('CalmReplyChecker & CoParentDeck integration', () => {
   it('keeps the co-parenting BIFF path working via the shared component when hermes_neutral is ON', async () => {
     deps.flags.hermes_neutral = false;
     await renderEl(h, createElement(CoParentDeck));
-    expect(buttonByText(h.host, 'BIFF Tone Check')).toBeUndefined();
+    expect(hasButton(h.host, 'BIFF Tone Check')).toBe(false);
 
     deps.flags.hermes_neutral = true;
     await renderEl(h, createElement(CoParentDeck));
-    const biffBtn = buttonByText(h.host, 'BIFF Tone Check');
-    expect(biffBtn).toBeTruthy();
-    await click(biffBtn);
+    expect(hasButton(h.host, 'BIFF Tone Check')).toBe(true);
+    await click(buttonByText(h.host, 'BIFF Tone Check'));
     expect(document.body.textContent).toContain('BIFF Co-Parent Tone Assistant');
+  });
+
+  it('ignores a stale in-flight rewrite when the recipient changes mid-request', async () => {
+    let resolvePending!: (value: Response) => void;
+    deps.request.mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolvePending = resolve;
+        }),
+    );
+
+    await renderEl(h, createElement(CalmReplyChecker, { surface: 'app' }));
+    const textarea = h.host.querySelector('textarea') as HTMLTextAreaElement;
+    await typeIntoTextarea(textarea, 'TEST_DRAFT Why is this still broken?!');
+    await click(buttonByText(h.host, 'Make it calm'));
+    expect(h.host.textContent).toContain('Calming it down...');
+
+    await click(buttonByText(h.host, 'Teacher / School'));
+    expect(h.host.textContent).toContain('Make it calm');
+    expect(h.host.textContent).not.toContain('Calming it down...');
+
+    resolvePending(
+      Response.json({
+        deescalated: 'TEST_STALE_REWRITE',
+        changesMade: ['TEST_STALE_CHANGE'],
+        isFallback: false,
+      }),
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(h.host.textContent).not.toContain('TEST_STALE_REWRITE');
   });
 });

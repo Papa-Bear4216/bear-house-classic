@@ -67,6 +67,7 @@ export const CalmReplyChecker: React.FC<CalmReplyCheckerProps> = ({
 
   const handleDraftChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     requestIdRef.current++;
+    setLoading(false);
     const val = e.target.value;
     setDraft(val);
     setAnalysis(analyzeMessageTone(val, { recipient }));
@@ -85,6 +86,7 @@ export const CalmReplyChecker: React.FC<CalmReplyCheckerProps> = ({
 
   const handleClear = () => {
     requestIdRef.current++;
+    setLoading(false);
     setDraft('');
     setAnalysis(analyzeMessageTone('', { recipient }));
     setResult(null);

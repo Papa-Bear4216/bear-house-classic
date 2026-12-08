@@ -69,3 +69,8 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Correction to the preceding entry: `family_data.household_id` is a UUID foreign key, so an `ip:<hash>` pseudo-household would fail. Public IP counters now use a dedicated `ip_rate_limits` table and API helpers, storing only the hashed IP, bucket, counter, and window start; access is restricted to `service_role` by migration.
 - Updated the calm-reply test backing store to model the dedicated shared counter helpers. The stale rewrite cancellation fix and regression test remain as described above.
 - The focused tests, typecheck, lint, API sanity check, full test suite, and build could not run: shell execution returned `NOT AVAILABLE` for each attempted validation command.
+
+## 2026-12-08 — Antigravity (Gemini 4 Neon, High) — Fix Calm Reply CI tests, fallback rate limit, and route coverage
+**Metrics:** Gemini 4 Neon, high effort · tokens `not metered` · wall time `not metered` · 7 files
+- Fixed `CalmReplyChecker.test.ts` to use `typeIntoTextarea` and `hasButton`, added `setLoading(false)` on draft/clear/recipient changes in `CalmReplyChecker.tsx`, and added `/calm-reply` route + Hermes Chat offer tests in `App.test.ts` and `HermesChat.test.ts`.
+- Added in-memory fallback in `api/_ipRateLimit.ts` if `ip_rate_limits` is unavailable, and verified `vitest`, `typecheck`, `lint`, `check:api`, and `build` all pass.

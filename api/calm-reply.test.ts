@@ -132,6 +132,8 @@ describe('/api/calm-reply', () => {
     expect(mockDbSetIpRateLimit).toHaveBeenCalled();
     expect(JSON.stringify(mockDbGetIpRateLimit.mock.calls)).not.toContain(sentinel);
     expect(JSON.stringify(mockDbSetIpRateLimit.mock.calls)).not.toContain(sentinel);
+    expect(mockDbGet).not.toHaveBeenCalled();
+    expect(mockDbSet).not.toHaveBeenCalled();
     expect(mockResolveHouseholdId).not.toHaveBeenCalled();
   });
 

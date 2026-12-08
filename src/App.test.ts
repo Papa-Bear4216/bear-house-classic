@@ -248,3 +248,16 @@ describe('co-parent status refresh', () => {
     }));
   });
 });
+
+describe('public /calm-reply route', () => {
+  it('renders Calm Reply immediately when logged out on /calm-reply', async () => {
+    deps.loadHousehold.mockResolvedValueOnce(null);
+    window.history.pushState({}, '', '/calm-reply');
+    try {
+      await act(async () => root.render(createElement(App)));
+      expect(host.textContent).toContain('TEST Calm Reply screen');
+    } finally {
+      window.history.pushState({}, '', '/');
+    }
+  });
+});

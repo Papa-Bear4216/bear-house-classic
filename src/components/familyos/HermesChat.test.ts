@@ -265,4 +265,16 @@ describe('HermesChat', () => {
     expect(deps.request).toHaveBeenCalledOnce();
     expect(h.host.textContent).toContain('take out the trash');
   });
+
+  it('offers Calm Reply from chat even when hermes_neutral is OFF', async () => {
+    deps.neutralFlag = false;
+    await openChat();
+    expect(hasButton(h.host, 'Calm Reply')).toBe(true);
+
+    await sendMessage('TEST Help me reply calmly to this: TEST_TENSE_DRAFT');
+    expect(hasButton(h.host, 'Open Calm Reply')).toBe(true);
+
+    await click(buttonByText(h.host, 'Open Calm Reply'));
+    expect(h.host.textContent).toContain('TEST_CALM_MODAL:TEST_TENSE_DRAFT');
+  });
 });
