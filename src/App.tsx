@@ -14,6 +14,7 @@ import LoginPage from "@/pages/Login";
 import SetupPage from "@/pages/Setup";
 import BillingLockedPage from "@/pages/BillingLocked";
 import Welcome from "@/pages/Welcome";
+import CalmReplyPage from "@/pages/CalmReply";
 import Privacy from "@/pages/Privacy";
 import Terms from "@/pages/Terms";
 import { onAuthStateChange, getHouseholdSession, getAccessToken, initNativeAuthRedirect, authedFetch } from "@/lib/householdAuth";
@@ -217,16 +218,21 @@ const App = () => {
     loadSession();
   }, [loadSession]);
 
-  const isLegalRoute = typeof window !== 'undefined' &&
-    (window.location.pathname === '/privacy' || window.location.pathname === '/terms');
+  const isPublicRoute = typeof window !== 'undefined' &&
+    (window.location.pathname === '/privacy' ||
+      window.location.pathname === '/terms' ||
+      window.location.pathname === '/calm-reply');
 
-  if (isLegalRoute) {
+  if (isPublicRoute) {
     return (
       <ThemeProvider defaultTheme="dark">
         <BrowserRouter>
           <Routes>
+            <Route path="/calm-reply" element={<CalmReplyPage />} />
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/terms" element={<Terms />} />
+            <Route path="/welcome" element={<Welcome />} />
+            <Route path="/login" element={<LoginPage />} />
             <Route path="*" element={<Privacy />} />
           </Routes>
         </BrowserRouter>
@@ -248,6 +254,7 @@ const App = () => {
         <BrowserRouter>
           <Routes>
             <Route path="/welcome" element={<Welcome />} />
+            <Route path="/calm-reply" element={<CalmReplyPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/terms" element={<Terms />} />

@@ -216,6 +216,44 @@ export async function dbSet(key: string, householdId: string, value: any, ownerM
   }
 }
 
+/** Read a public IP rate-limit counter without attaching it to a household. */
+export async function dbGetIpRateLimit(
+  bucket: string,
+  ipHash: string,
+): Promise<{ count: number; windowStart: number } | null> {
+  const serviceKey = process.env.SUPABASE_SERVICE_KEY!;
+  const query = `bucket=eq.${encodeURIComponent(bucket)}&ip_hash=eq.${encodeURIComponent(ipHash)}&select=count,window_start`;
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/ip_rate_limits?${query}`, {
+    headers: headers(serviceKey),
+  });
+  if (!res.ok) throw new Error(`dbGetIpRateLimit(${bucket}) failed: ${res.status}`);
+  const rows = await res.json() as Array<{ count: number; window_start: number }>;
+  const row = rows[0];
+  return row ? { count: row.count, windowStart: row.window_start } : null;
+}
+
+export async function dbSetIpRateLimit(
+  bucket: string,
+  ipHash: string,
+  state: { count: number; windowStart: number },
+): Promise<void> {
+  const serviceKey = process.env.SUPABASE_SERVICE_KEY!;
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/ip_rate_limits?on_conflict=bucket,ip_hash`, {
+    method: 'POST',
+    headers: { ...headers(serviceKey), 'Prefer': 'resolution=merge-duplicates' },
+    body: JSON.stringify({
+      bucket,
+      ip_hash: ipHash,
+      count: state.count,
+      window_start: state.windowStart,
+    }),
+  });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '');
+    throw new Error(`dbSetIpRateLimit(${bucket}) failed: ${res.status} ${detail}`);
+  }
+}
+
 /** Prepend one item to an array stored at key (read-modify-write), scoped to one household */
 export async function dbPrepend(key: string, householdId: string, item: object): Promise<void> {
   const existing: any[] = (await dbGet(key, householdId)) ?? [];

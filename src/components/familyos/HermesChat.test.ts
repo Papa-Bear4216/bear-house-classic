@@ -58,6 +58,10 @@ vi.mock('@/lib/hermesMemory', () => ({
 vi.mock('@/lib/hermesWeather', () => ({ loadHermesWeather: async () => {} }));
 vi.mock('@/lib/morningBrief', () => ({ buildMorningBrief: () => deps.brief }));
 vi.mock('./sections/BiffToneCheckModal', () => ({ default: () => null }));
+vi.mock('@/components/calm-reply/CalmReplyModal', () => ({
+  default: ({ open, initialText }: { open: boolean; initialText?: string }) =>
+    open ? createElement('div', null, `TEST_CALM_MODAL:${initialText || ''}`) : null,
+}));
 
 let h: Harness;
 
@@ -260,5 +264,17 @@ describe('HermesChat', () => {
     expect(deps.voice.startListening).toHaveBeenCalledOnce();
     expect(deps.request).toHaveBeenCalledOnce();
     expect(h.host.textContent).toContain('take out the trash');
+  });
+
+  it('offers Calm Reply from chat even when hermes_neutral is OFF', async () => {
+    deps.neutralFlag = false;
+    await openChat();
+    expect(hasButton(h.host, 'Calm Reply')).toBe(true);
+
+    await sendMessage('TEST Help me reply calmly to this: TEST_TENSE_DRAFT');
+    expect(hasButton(h.host, 'Open Calm Reply')).toBe(true);
+
+    await click(buttonByText(h.host, 'Open Calm Reply'));
+    expect(h.host.textContent).toContain('TEST_CALM_MODAL:TEST_TENSE_DRAFT');
   });
 });

@@ -140,6 +140,7 @@ export async function buildHermesContext(input: HermesContextInput): Promise<Her
     'Copy every date the user states into a dueDate or date field as YYYY-MM-DD, using Today in America/Chicago for "tomorrow" and weekdays.',
     'To change a bill or appointment after it is saved, call updateBill or updateAppointment. Do not add a second copy.',
     'If a task, shopping item, or activity is already listed, the app updates or skips it instead of duplicating it.',
+    'When someone asks for help replying calmly to a tense message (from a teacher, landlord, coworker, family member, or ex), offer a calm rewrite and mention they can open the Calm Reply tool.',
   ].join('\n');
   const neutralHint = input.neutralMode && !isChild
     ? '[Hermes Neutral Co-Parent Mode Active]\nUse brief, informative, friendly, firm language focused on child logistics. Remove blame and do not take sides.'

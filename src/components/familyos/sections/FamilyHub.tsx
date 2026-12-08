@@ -7,12 +7,11 @@ import { useAppContext } from '@/contexts/AppContext';
 import { triggerConfetti } from '@/lib/confetti';
 import { useFeatureFlag } from '@/lib/featureFlags';
 import CoParentDeck from './CoParentDeck';
-import BiffToneCheckModal from './BiffToneCheckModal';
+import CalmReplyModal from '@/components/calm-reply/CalmReplyModal';
 
 const FamilyHub: React.FC = () => {
   const { currentRole, householdMembers } = useAppContext();
   const custodyEnabled = useFeatureFlag('custody_calendar');
-  const hermesNeutralEnabled = useFeatureFlag('hermes_neutral');
   const [tab, setTab] = useState<'messages' | 'ask' | 'moments' | 'bucket' | 'watchlist' | 'gamenight' | 'custody'>('messages');
   const [showToneCheck, setShowToneCheck] = useState(false);
   const isChild = currentRole === 'child';
@@ -48,14 +47,14 @@ const FamilyHub: React.FC = () => {
           <p className="text-xs text-slate-400 mt-1">Chat, permissions, shared memories, watchlists & game nights</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          {hermesNeutralEnabled && (
+          {!isChild && (
             <button
               onClick={() => setShowToneCheck(true)}
               className="px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/25 transition shadow-sm active:scale-95"
-              title="BIFF Tone Checker"
+              title="Calm Reply"
             >
               <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-              <span>BIFF Tone Check</span>
+              <span>Calm Reply</span>
             </button>
           )}
         </div>
@@ -89,7 +88,7 @@ const FamilyHub: React.FC = () => {
       {tab === 'bucket' && <BucketListTab isAdm={!!isAdm} />}
       {tab === 'watchlist' && <WatchlistTab isAdm={!!isAdm} />}
       {tab === 'gamenight' && <GameNightTab isAdm={!!isAdm} householdMembers={householdMembers} />}
-      <BiffToneCheckModal
+      <CalmReplyModal
         open={showToneCheck}
         onOpenChange={setShowToneCheck}
       />

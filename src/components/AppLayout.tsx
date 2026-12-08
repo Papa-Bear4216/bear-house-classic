@@ -10,6 +10,7 @@ import BrainBatteryModal from '@/components/familyos/BrainBatteryModal';
 import { getBrainBattery, BATTERY_LEVELS, type BatteryLevel } from '@/lib/brainBattery';
 import { getOfflineSyncSnapshot, subscribeOfflineSyncStatus, retryOfflineWrites } from '@/lib/sync';
 import { OPEN_SETTINGS_EVENT, resolveSettingsOpenRequest, type SettingsIntent } from '@/lib/connectionHealth';
+import { OPEN_CALM_REPLY_EVENT } from '@/lib/calmReplyIntent';
 
 
 import { BentoGridProvider } from '@/components/bento/BentoGridContext';
@@ -20,6 +21,7 @@ const SettingsModal = lazy(() => import('@/components/familyos/SettingsModal'));
 const HistoryModal = lazy(() => import('@/components/familyos/HistoryModal'));
 const WelcomeBackModal = lazy(() => import('@/components/familyos/WelcomeBackModal'));
 const BulletinBoardModal = lazy(() => import('@/components/familyos/BulletinBoardModal'));
+const CalmReplyModal = lazy(() => import('@/components/calm-reply/CalmReplyModal'));
 const KidsWorldShell = lazy(() =>
   import('@/components/familyos/kids-world/KidsWorldShell').then((m) => ({ default: m.KidsWorldShell }))
 );
@@ -49,6 +51,8 @@ const AppLayout: React.FC = () => {
   const [batteryLevel, setBatteryLevel] = useState<BatteryLevel>(() => getBrainBattery());
   const syncStatus = React.useSyncExternalStore(subscribeOfflineSyncStatus, getOfflineSyncSnapshot, getOfflineSyncSnapshot);
   const [bulletinOpen, setBulletinOpen] = useState(false);
+  const [calmReplyOpen, setCalmReplyOpen] = useState(false);
+  const [calmReplyInitialText, setCalmReplyInitialText] = useState('');
   const [bulletinNotes, setBulletinNotes] = useState<BulletinNote[]>(() => loadBulletinNotes());
   const [kidsWorldOpen, setKidsWorldOpen] = useState(false);
   const presenceChecked = useRef(false);
@@ -84,6 +88,16 @@ const AppLayout: React.FC = () => {
     window.addEventListener(OPEN_SETTINGS_EVENT, handleOpenSettings);
     return () => window.removeEventListener(OPEN_SETTINGS_EVENT, handleOpenSettings);
   }, [currentRole]);
+
+  useEffect(() => {
+    const handleOpenCalmReply = (e: Event) => {
+      const detail = (e as CustomEvent<{ initialText?: string }>).detail;
+      setCalmReplyInitialText(typeof detail?.initialText === 'string' ? detail.initialText : '');
+      setCalmReplyOpen(true);
+    };
+    window.addEventListener(OPEN_CALM_REPLY_EVENT, handleOpenCalmReply);
+    return () => window.removeEventListener(OPEN_CALM_REPLY_EVENT, handleOpenCalmReply);
+  }, []);
 
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 30000);
@@ -307,6 +321,18 @@ const AppLayout: React.FC = () => {
               </button>
 
               <button
+                onClick={() => {
+                  setCalmReplyInitialText('');
+                  setCalmReplyOpen(true);
+                }}
+                className="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-bold transition shadow-sm active:scale-95"
+                title="Calm Reply — Rewrite a tense draft calmly"
+              >
+                <span>🕊️</span>
+                <span className="hidden sm:inline">Calm Reply</span>
+              </button>
+
+              <button
                 onClick={() => setBatteryModalOpen(true)}
                 className="sm:hidden p-2 rounded-xl bg-white/5 border border-white/10 text-sm"
                 title="Brain Battery"
@@ -386,6 +412,13 @@ const AppLayout: React.FC = () => {
             <BulletinBoardModal
               open={bulletinOpen}
               onClose={() => setBulletinOpen(false)}
+            />
+          )}
+          {calmReplyOpen && (
+            <CalmReplyModal
+              open={calmReplyOpen}
+              onOpenChange={setCalmReplyOpen}
+              initialText={calmReplyInitialText}
             />
           )}
           {settingsOpen && (

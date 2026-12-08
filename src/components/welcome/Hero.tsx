@@ -84,6 +84,11 @@ export function Hero() {
             🕹️ Try Interactive Demo
           </Button>
         </a>
+        <a href="/calm-reply">
+          <Button size="lg" variant="outline" className="border-emerald-500/40 bg-emerald-950/30 hover:bg-emerald-900/40 text-emerald-200 font-semibold px-6 py-6 rounded-2xl">
+            🕊️ Try Free Calm Reply
+          </Button>
+        </a>
         <a href="#pricing">
           <Button size="lg" variant="ghost" className="text-slate-300 hover:text-white font-semibold px-5 py-6 rounded-2xl">
             See pricing

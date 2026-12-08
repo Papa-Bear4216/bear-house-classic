@@ -42,6 +42,7 @@ vi.mock('@/components/ui/toaster', () => ({ Toaster: () => null }));
 vi.mock('@/components/ui/sonner', () => ({ Toaster: () => null }));
 vi.mock('@/pages/Index', () => ({ default: () => 'Household dashboard' }));
 vi.mock('@/pages/Welcome', () => ({ default: () => 'Welcome screen' }));
+vi.mock('@/pages/CalmReply', () => ({ default: () => 'TEST Calm Reply screen' }));
 vi.mock('@/pages/Setup', () => ({ default: () => 'Setup screen' }));
 vi.mock('@/pages/Login', () => ({ default: () => 'Login screen' }));
 vi.mock('@/pages/Privacy', () => ({ default: () => 'Privacy screen' }));
@@ -246,5 +247,18 @@ describe('co-parent status refresh', () => {
     expect(deps.authed).toHaveBeenCalledWith(expect.stringContaining('/api/coparent-merge-consent'), expect.objectContaining({
       body: JSON.stringify({ action: 'status' }),
     }));
+  });
+});
+
+describe('public /calm-reply route', () => {
+  it('renders Calm Reply immediately when logged out on /calm-reply', async () => {
+    deps.loadHousehold.mockResolvedValueOnce(null);
+    window.history.pushState({}, '', '/calm-reply');
+    try {
+      await act(async () => root.render(createElement(App)));
+      expect(host.textContent).toContain('TEST Calm Reply screen');
+    } finally {
+      window.history.pushState({}, '', '/');
+    }
   });
 });

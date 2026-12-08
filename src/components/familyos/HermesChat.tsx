@@ -20,6 +20,8 @@ import { loadHermesMemory, ensureHermesMemoryLoaded, cachedHermesMemory, addHerm
 import { loadHermesWeather } from '@/lib/hermesWeather';
 import { buildMorningBrief } from '@/lib/morningBrief';
 import { useFeatureFlag } from '@/lib/featureFlags';
+import { detectCalmReplyIntent, extractDraftFromChatPrompt } from '@/lib/calmReplyIntent';
+import CalmReplyModal from '@/components/calm-reply/CalmReplyModal';
 import BiffToneCheckModal from './sections/BiffToneCheckModal';
 
 // ─── Action types ────────────────────────────────────────────────────────────
@@ -34,6 +36,7 @@ interface Message {
   text: string;
   ts: number;
   actions?: ExecutedAction[];
+  offerCalmReply?: { draft: string };
 }
 
 interface HermesResponse {
@@ -134,6 +137,7 @@ const STARTERS = [
   "How are the kids doing?",
   "Summarize our bills",
   "Add: take out trash",
+  "Help me reply calmly",
 ];
 
 const ACTION_ICONS: Partial<Record<ActionType, string>> = {
@@ -214,6 +218,8 @@ const HermesChat: React.FC = () => {
   const [neutralMode, setNeutralMode] = useState(false);
   const effectiveNeutralMode = neutralFlagEnabled && neutralMode;
   const [toneCheckOpen, setToneCheckOpen] = useState(false);
+  const [calmReplyOpen, setCalmReplyOpen] = useState(false);
+  const [calmReplyDraft, setCalmReplyDraft] = useState('');
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
@@ -356,11 +362,14 @@ const HermesChat: React.FC = () => {
     }
 
     const reply = composeHermesReply(response.text, executed, collectKnownLabels());
+    const shouldOfferCalmReply =
+      detectCalmReplyIntent(msg) || /\bcalm\s+reply\b/i.test(reply || '');
     const assistantMsg: Message = {
       role: 'assistant',
       text: reply || response.text || 'Hermes did not send a reply. Try again.',
       ts: Date.now(),
       actions: executed.length ? executed : undefined,
+      ...(shouldOfferCalmReply ? { offerCalmReply: { draft: extractDraftFromChatPrompt(msg) } } : {}),
     };
 
     setMessages(prev => [...prev, assistantMsg]);
@@ -485,6 +494,18 @@ const HermesChat: React.FC = () => {
               </div>
             </div>
             <div className="flex items-center gap-1">
+              {isAdult && (
+                <button
+                  onClick={() => {
+                    setCalmReplyDraft(input);
+                    setCalmReplyOpen(true);
+                  }}
+                  title="Open Calm Reply"
+                  className="text-[10px] font-bold px-2 py-1 rounded-lg transition-all border bg-emerald-500/10 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/20"
+                >
+                  🕊️ Calm Reply
+                </button>
+              )}
               {neutralFlagEnabled && (
                 <button
                   onClick={() => setNeutralMode((n) => !n)}
@@ -627,6 +648,20 @@ const HermesChat: React.FC = () => {
                   </div>
                 )}
 
+                {/* Calm Reply offer */}
+                {m.role === 'assistant' && m.offerCalmReply && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCalmReplyDraft(m.offerCalmReply?.draft || '');
+                      setCalmReplyOpen(true);
+                    }}
+                    className="text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 rounded-xl px-3 py-1.5 transition-all active:scale-95"
+                  >
+                    🕊️ Open Calm Reply
+                  </button>
+                )}
+
                 {/* Quick-reply chips */}
                 {m.role === 'assistant' && i !== messages.length - 1 && (
                   <div className="flex flex-wrap gap-1.5 mt-1">
@@ -688,6 +723,13 @@ const HermesChat: React.FC = () => {
           </div>
         </div>
       )}
+
+      <CalmReplyModal
+        open={calmReplyOpen}
+        onOpenChange={setCalmReplyOpen}
+        initialText={calmReplyDraft}
+        onApplyText={(cleanText) => setInput(cleanText)}
+      />
 
       {neutralFlagEnabled && (
         <BiffToneCheckModal
