@@ -5,6 +5,8 @@ import {
   createForgetArtifacts,
   validateEvidence,
   validateFact,
+  normalizeClaim,
+  matchesForgetRule,
 } from './index.js';
 
 const baseEvidence = {
@@ -70,6 +72,25 @@ describe('PR 5: Fact ledger rules (F1-F5, F7)', () => {
     expect(computeFreshness('2026-12-07T12:00:00Z', now)).toBe('fresh');
     expect(computeFreshness('2026-11-20T12:00:00Z', now)).toBe('stale');
     expect(computeFreshness('2026-09-01T12:00:00Z', now)).toBe('expired');
+  });
+
+  it('rejects an unparseable observedAt instead of substituting the current time', () => {
+    const result = validateFact({
+      claim: 'TEST Dentist appointment on Dec 10',
+      sourceKey: 'house_checks',
+      observedAt: 'not-a-date',
+      evidence: baseEvidence,
+    });
+
+    expect(result).toEqual({ ok: false, error: 'observedAt must be a valid date' });
+  });
+
+  it('normalizes compatibility forms while preserving Unicode letters and digits', () => {
+    expect(normalizeClaim('ＣＡＦÉ 東京 １２!')).toBe('café 東京 12');
+
+    const { rule } = createForgetArtifacts('café 東京', 'm-parent-a');
+    expect(matchesForgetRule('ＣＡＦÉ 東京!', [rule])).toBe(true);
+    expect(matchesForgetRule('caf 東京', [rule])).toBe(false);
   });
 
   it('F5: forces email facts to asserted tier even if checked is requested', () => {
