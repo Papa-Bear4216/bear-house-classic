@@ -6,9 +6,11 @@ import { supabaseRestUrl, supabaseServiceHeaders } from './_db.js';
 import type {
   HermesActionRow,
   HermesCircuitRow,
+  HermesDigestRow,
   HermesMemberSettingsRow,
   HermesModelCallRow,
   HermesObservationRow,
+  HermesRunRow,
   HermesSettingsRow,
   HermesSharedListRow,
   HermesSourceCursorRow,
@@ -301,4 +303,52 @@ export async function dbInsertHermesSharedList(
     body: JSON.stringify(row),
   });
   if (!res.ok) throw new Error(`dbInsertHermesSharedList failed: ${res.status}`);
+}
+
+export async function dbGetHermesRun(householdId: string, localDay: string): Promise<HermesRunRow | null> {
+  const res = await fetch(
+    supabaseRestUrl(
+      `hermes_runs?household_id=eq.${encodeURIComponent(householdId)}&local_day=eq.${encodeURIComponent(localDay)}&select=*&limit=1`,
+    ),
+    { headers: supabaseServiceHeaders() },
+  );
+  if (!res.ok) throw new Error(`dbGetHermesRun failed: ${res.status}`);
+  const rows = (await res.json()) as HermesRunRow[];
+  return rows[0] ?? null;
+}
+
+export async function dbUpsertHermesRun(
+  row: Omit<HermesRunRow, 'id' | 'started_at'> & { started_at?: string },
+): Promise<HermesRunRow> {
+  const res = await fetch(supabaseRestUrl('hermes_runs?on_conflict=household_id,local_day'), {
+    method: 'POST',
+    headers: supabaseServiceHeaders({ Prefer: 'resolution=merge-duplicates,return=representation' }),
+    body: JSON.stringify(row),
+  });
+  if (!res.ok) throw new Error(`dbUpsertHermesRun failed: ${res.status}`);
+  const rows = (await res.json()) as HermesRunRow[];
+  return rows[0];
+}
+
+export async function dbListResumeFirstHouseholdIds(): Promise<string[]> {
+  const res = await fetch(
+    supabaseRestUrl('hermes_runs?status=eq.partial&resume_first=eq.true&select=household_id'),
+    { headers: supabaseServiceHeaders() },
+  );
+  if (!res.ok) return [];
+  const rows = (await res.json()) as Array<{ household_id: string }>;
+  return [...new Set(rows.map((r) => r.household_id))];
+}
+
+export async function dbUpsertHermesDigest(
+  row: Omit<HermesDigestRow, 'id' | 'created_at'>,
+): Promise<HermesDigestRow> {
+  const res = await fetch(supabaseRestUrl('hermes_digests?on_conflict=member_id,local_day'), {
+    method: 'POST',
+    headers: supabaseServiceHeaders({ Prefer: 'resolution=merge-duplicates,return=representation' }),
+    body: JSON.stringify(row),
+  });
+  if (!res.ok) throw new Error(`dbUpsertHermesDigest failed: ${res.status}`);
+  const rows = (await res.json()) as HermesDigestRow[];
+  return rows[0];
 }

@@ -81,3 +81,9 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Added `api/_hermesPrivacy.ts` and `api/_hermesApply.ts` (server port of `addTask`, `addShopping`, `addAppointment`, `addBill`, `updateBill` with atomic writes, readback verification, `undoHermesAction`, and `shared_lists_from_private_sources` support).
 - Hardened server reads (`api/_db.ts`, `api/_hermesContext.ts`, `api/chat.ts`, `api/briefing.ts`, `api/secretary.ts`, `api/walmart.ts`, `api/calendar-sync.ts`, `api/data-write.ts`) and `src/lib/sync.ts` pulls/realtime against owner-only item leaks.
 - Verified A4, A10, A17 (PGlite RLS + server read filtering), A21, and A25 (`api/_hermesApply.test.ts` + 7 related suites, 80/80 passing).
+
+## 2026-12-08 — Antigravity (Gemini 4 Neon, High) — Hermes Pickups Phase 1 PR 9: Nightly pass in finance-sync
+**Metrics:** Gemini 4 Neon, high effort · tokens `not metered` · wall time `not metered` · 5 files
+- Added `api/_hermesDigest.ts` (`canMemberSeeAction`, `computePushAfterUtc`, `shouldReceiveMorningPush`, `buildMemberDigest`) and `api/_hermesNightly.ts` (`runHermesNightlyPass`, `orderHouseholdsForNightlyPass`).
+- Wired `runHermesNightlyPass` into `api/finance-sync.ts` (Edge runtime, no new cron, `vercel.json` untouched), with per-day `hermes_runs` idempotency + lease, wall-clock time budget, `needs_reconnect` handling, and skipping `maybeNotifyDailySummary` when Hermes digests are created.
+- Verified A9, A12, A19, and `api/finance-sync.test.ts` (11/11 passing).
