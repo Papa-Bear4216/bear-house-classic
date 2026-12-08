@@ -6,7 +6,7 @@ import {
   runHermesNightlyPass,
   type NightlyDeps,
 } from './_hermesNightly.js';
-import type { HermesDigestRow, HermesRunRow } from './_hermesTypes.js';
+import type { HermesDigestRow, HermesObservationRow, HermesRunRow } from './_hermesTypes.js';
 
 const root = resolve(import.meta.dirname, '..');
 
@@ -95,6 +95,77 @@ describe('PR 9: Nightly pass (A9, A12, A19)', () => {
     expect((sources[0] as { status: string }).status).toBe('needs_reconnect');
     expect(digests).toHaveLength(1);
     expect(digests[0].lines).toEqual([{ kind: 'reconnect', text: 'Reconnect email' }]);
+  });
+
+  it('extracts newly ingested observations even when the run is partial', async () => {
+    const observation: HermesObservationRow = {
+      id: 'obs-1',
+      household_id: 'hh-1',
+      source_key: 'test_src',
+      owner_member_id: 'm-parent-a',
+      visibility: 'owner',
+      external_id: 'external-1',
+      title: 'Soccer practice',
+      body: 'Soccer practice is planned for Friday.',
+      link: null,
+      observed_at: '2026-12-08T05:00:00Z',
+      raw_purged_at: null,
+      created_at: '2026-12-08T05:00:00Z',
+    };
+    const callModel = vi.fn(async (prompt: string) => {
+      expect(prompt).toContain('OBSERVATION_ID: obs-1');
+      return { text: '{"items":[]}', usage: null, tokenSource: 'estimated' as const, status: 'ok' as const };
+    });
+    const { deps } = makeDeps({
+      plugins: [
+        {
+          key: 'gmail',
+          label: 'Email (Gmail)',
+          blurb: 'Gmail',
+          riskCeiling: 'standard',
+          perMember: true,
+          poll: async () => [
+            { status: 'needs_reconnect', ownerMemberId: 'm-parent-a', observations: [] },
+          ],
+        },
+        {
+          key: 'test_src',
+          label: 'TEST Source',
+          blurb: 'TEST',
+          riskCeiling: 'micro',
+          perMember: false,
+          poll: async () => [{
+            status: 'ok',
+            ownerMemberId: null,
+            observations: [{
+              householdId: 'hh-1',
+              sourceKey: 'test_src',
+              ownerMemberId: 'm-parent-a',
+              externalId: 'external-1',
+              title: observation.title,
+              body: observation.body,
+              link: null,
+            }],
+          }],
+        },
+      ],
+      ingestDeps: {
+        insertObservation: async () => ({ row: observation, created: true }),
+      },
+      extractDeps: {
+        routerDeps: {
+          callModel,
+          getDailyTokenUsage: async () => 0,
+          getCircuit: async () => null,
+          insertModelCall: async () => {},
+        },
+      },
+    });
+
+    const result = await runHermesNightlyPass('hh-1', {}, deps);
+
+    expect(result.status).toBe('partial');
+    expect(callModel).toHaveBeenCalledTimes(1);
   });
 
   it('orders resume_first households first on the next night', () => {

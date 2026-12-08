@@ -87,3 +87,8 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Added `api/_hermesDigest.ts` (`canMemberSeeAction`, `computePushAfterUtc`, `shouldReceiveMorningPush`, `buildMemberDigest`) and `api/_hermesNightly.ts` (`runHermesNightlyPass`, `orderHouseholdsForNightlyPass`).
 - Wired `runHermesNightlyPass` into `api/finance-sync.ts` (Edge runtime, no new cron, `vercel.json` untouched), with per-day `hermes_runs` idempotency + lease, wall-clock time budget, `needs_reconnect` handling, and skipping `maybeNotifyDailySummary` when Hermes digests are created.
 - Verified A9, A12, A19, and `api/finance-sync.test.ts` (11/11 passing).
+
+## 2026-12-08 — Gitar — Extract observations during partial nightly runs
+**Metrics:** Gitar code fixer · tokens `not metered` · wall time `not metered` · 3 files
+- Nightly passes now extract observations ingested before the time budget expires even when a reconnect issue makes the run partial. Added a focused regression test for a reconnect partial run with a newly ingested observation.
+- Validation could not run because the command execution tool returned `NOT AVAILABLE` for all attempted checks.

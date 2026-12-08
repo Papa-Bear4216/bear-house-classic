@@ -246,7 +246,7 @@ export async function runHermesNightlyPass(
       }
     }
 
-    if (!partial && ingestedObs.length > 0 && nowFn() < deadline) {
+    if (ingestedObs.length > 0 && nowFn() < deadline) {
       const extractRes = await extractHermesActions(
         {
           householdId,
