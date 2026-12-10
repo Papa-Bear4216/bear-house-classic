@@ -16,6 +16,7 @@ const root = resolve(import.meta.dirname, '..');
 const migration = readFileSync(resolve(root, 'supabase/migrations/20261208120000_hermes_pickups_phase1.sql'), 'utf8');
 const upsertValidationMigration = readFileSync(resolve(root, 'supabase/migrations/20261208130000_hermes_phase1_upsert_validation.sql'), 'utf8');
 const sourceCursorUpsertMigration = readFileSync(resolve(root, 'supabase/migrations/20261208150000_hermes_source_cursor_upsert.sql'), 'utf8');
+const chatRunsMigration = readFileSync(resolve(root, 'supabase/migrations/20261210190000_hermes_chat_runs.sql'), 'utf8');
 const rlsScript = readFileSync(resolve(root, 'supabase/tests/hermes_phase1_rls.sql'), 'utf8');
 
 const prelude = `
@@ -98,9 +99,9 @@ describe('Hermes phase 1 migration', () => {
     await db.close();
   });
 
-  it('lists every phase 1 table in the migration and keeps prompt text off the call ledger', () => {
+  it('lists every Hermes table in a migration and keeps prompt text off the call ledger', () => {
     for (const table of HERMES_TABLES) {
-      expect(migration).toContain(`create table public.${table} (`);
+      expect(migration + chatRunsMigration).toContain(`create table public.${table} (`);
     }
     const calls = migration.slice(
       migration.indexOf('create table public.hermes_model_calls'),
