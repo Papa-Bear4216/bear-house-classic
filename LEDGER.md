@@ -66,3 +66,9 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - A reply with anything private, or a user message that asks for privacy, holds back every other write (memory, batch save, other adds, notifications). The message check is a narrow phrase list, so an unusual wording that the model also fails to mark would still save to the shared list.
 - Independent review (Claude subagent) found no direct leak and no way to reach another member's item. Fixed from it and from the advisor: shared writes in a private reply, a failed re-read blanking the cached list, "Nothing was saved" after a timeout, another member's cached private lists surviving an expired session.
 - Open: Hermes cannot read private lists back or edit them. The not-yet-connected server executor refuses private requests and needs the same hold-back rule before it is wired in. Node 22: 1793 tests pass; the same 4 older tests still fail.
+
+## 2026-12-10 — Claude Code — Kid journal survives sign-out
+**Metrics:** claude-sonnet-5-5 · tokens `not metered` · wall time `not metered` · 2 files
+- Sign-out and household switches deleted `familyos_kid_journal_*`. The journal is never uploaded, so that erased the only copy. It is now kept.
+- Hermes private items stay adults-only. Child accounts only get Kids World, whose Hermes calls send no tools, so a child cannot save anything through Hermes. If that changes, COPPA (16 CFR 312.6(a)(3)) requires a way for a parent to review and delete what an under-13 saved on the server, and `public/privacy.html` section 9 already promises it.
+- Open: `removeMember` in `api/setup.ts` does not delete the member's `<list>:owner:<memberId>` rows. `family_data.owner_member_id` is set to null, so the rows stay in the database where no member can read them.
