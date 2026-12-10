@@ -226,18 +226,14 @@ child — parents move to separate households, the kid has a room at both.
 - Roles are `superadmin | admin | child | pet` — no `viewer` role yet.
 - Push (FCM) works; no reminder scheduler; 3 Vercel crons, already at plan
   limits (daily-brain piggybacks on finance-sync).
-- `briefing.ts` + `secretary.ts` still call deprecated `gemini-2.0-flash`
-  (same bug fixed in `chat.ts`).
 - Realtime `postgres_changes` subscriptions already exist for `family_data` —
   extend to new ledger tables for the <5s cross-home sync requirements.
 
 ### Step 0: Hermes fix + upgrade — DONE (PR #40)
 
-`/api/chat.ts` overhauled: dead tier toggle wired up, model catalog
-centralized (`gemini-2.5-flash`), empty responses → 502, 30s timeouts,
-default Hermes persona with hard safety rules. Follow-ups still open:
-(a) briefing.ts/secretary.ts model fix (0.5d), (b) streaming SSE (1–2d),
-(c) structured JSON output mode (1–2d, **required** by Phases 1 & 4).
+The model fix for briefing/secretary and the structured JSON output mode are
+also done. Still open: streaming replies. The server supports it
+(`api/chat.ts`), but the app does not read the stream yet.
 
 ### Phase 0: Family mode switch — L (5–8d)
 
@@ -252,7 +248,7 @@ careful pass, full suite green.
 ### Phase 1: Two-household foundation — L (5–8d)
 
 New: `custody_patterns`, `custody_overrides`, `swap_requests`. **Hermes
-parses custody language into `rule_json`** (needs Step 0(c)); parents
+parses custody language into `rule_json`**; parents
 confirm. "Where is the child today/tonight" banner (deterministic,
 timezone-careful). Swap requests `requested → accepted/declined`, logged.
 RLS tests with two parent + one child accounts, incl. must-fail cases.
@@ -322,7 +318,7 @@ Step 0 persona + all ledgers — goes last.
 
 ### Build order & estimate
 
-Step 0 (done) → Hermes follow-ups (a,b,c) → Phase 0 → Phase 1 → **Phase 4**
+Step 0 (done) → streaming in the app → Phase 0 → Phase 1 → **Phase 4**
 (daily-use hook) → Phase 2 → Phase 3 → Phase 5 → Phase 6.
 **Rough total: 30–45 focused days.**
 
@@ -331,27 +327,24 @@ Step 0 (done) → Hermes follow-ups (a,b,c) → Phase 0 → Phase 1 → **Phase 
 
 ## Hermes: better at his job without spending more
 
-*Ranked by impact. High efficiency / cost-optimized. #1 shipped 2026-09-25 (PR #40).*
+*Ranked by impact. Checked against the code 2026-12-09. Shipped items removed:
+prompt caching (PR #40) and structured tool calls for actions.*
 
-1. **Prompt caching — SHIPPED (PR #40).** The system prompt (persona, 22-action
-   catalog, memory facts) is now an Anthropic ephemeral-cacheable block.
-   Repeat turns bill cached input at ~10% and respond faster. Response
-   surfaces `cache: { cacheRead, cacheCreated }` for observability.
-   Follow-up: client splits system prompt into stable prefix + dynamic
-   suffix blocks for higher hit rates.
-2. **Structured outputs for actions.** Replace "ALWAYS return valid JSON"
-   begging + fragile client parsing with Anthropic tool_use/strict schemas.
-   Fewer misparses = fewer retries = less spend; shorter prompts too.
+1. **Split the cached prompt.** Send the system prompt as a stable prefix and a
+   changing suffix, so more of it is served from cache.
+2. **Retry a rejected action.** An action that fails validation is dropped
+   (`api/chat.ts`). Retry once with the error before giving up.
 3. **Nano-first routing.** On-device Gemini Nano (already wired for vision +
    budget text) becomes the first attempt for simple intents (add task, log
    emotion, classification); cloud only on failure. Highest-frequency calls
    become free.
-4. **Memory auto-capture.** Turn on the reserved `auto` memory source:
-   Hermes proposes facts to a review queue via the existing `updateMemory`
-   action. Compounds household smarts weekly, no bigger model needed.
-5. **Per-request model routing.** Replace the household-wide tier toggle with
-   routing by complexity: Nano/haiku for chat + quick capture, sonnet for
-   weekly summaries + custody parsing. Same budget, better where it counts.
-6. **History summarization + briefing cache.** Cap conversation history, roll
-   old turns into a summary; cache the morning briefing per day instead of
-   recomposing.
+4. **Memory auto-capture from chat.** The review queue is built
+   (`MemoryReviewList.tsx`) and `daily-brain` fills it with patterns. Still
+   open: confirm that chat itself proposes facts to the queue.
+5. **Per-request model routing.** Partly done: identity questions move from
+   Haiku to Sonnet (`api/_hermesRouting.ts`). Still open: route by complexity
+   (Nano/haiku for chat + quick capture, sonnet for weekly summaries + custody
+   parsing).
+6. **History summarization + briefing cache.** Chat already sends only the
+   last 12 messages. Still open: roll old turns into a summary, and cache the
+   morning briefing per day instead of recomposing.
