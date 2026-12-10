@@ -23,19 +23,25 @@ describe('checkIpRateLimit', () => {
     });
   });
 
+  const fill = async (now: number) => {
+    for (let i = 0; i < MAX_FALLBACK_BUCKETS + 25; i++) {
+      await checkIpRateLimit(`ip-${now}-${i}`, 'cap', 8, 60_000, now);
+    }
+  };
+
   it('keeps the in-memory fallback under its size cap', async () => {
     hit.mockRejectedValue(new Error('table missing'));
-    for (let i = 0; i < MAX_FALLBACK_BUCKETS + 25; i++) {
-      await checkIpRateLimit(`ip-${i}`, 'cap', 8, 60_000, 1000);
-    }
+    await fill(1000);
     expect(fallbackBucketCount()).toBeLessThanOrEqual(MAX_FALLBACK_BUCKETS);
-  });
+  }, 60_000);
 
   it('sweeps expired fallback entries first', async () => {
     hit.mockRejectedValue(new Error('table missing'));
+    await fill(5_000_000);
+    expect(fallbackBucketCount()).toBe(MAX_FALLBACK_BUCKETS);
     await checkIpRateLimit('late', 'cap', 8, 60_000, 10_000_000);
     expect(fallbackBucketCount()).toBe(1);
-  });
+  }, 60_000);
 
   it('still enforces the limit in the fallback', async () => {
     hit.mockRejectedValue(new Error('table missing'));

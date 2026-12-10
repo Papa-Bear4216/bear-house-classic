@@ -113,7 +113,7 @@ export function maskForCloud(
   out = replacePattern(
     out,
     // Words and the gaps between them use disjoint character classes, so this cannot backtrack badly.
-    /\b\d{1,5}\s+(?:[A-Za-z0-9.]{1,30}\s+){1,6}(?:St|Street|Ave|Avenue|Rd|Road|Ln|Lane|Dr|Drive|Blvd|Way|Ct|Court)\b\.?/gi,
+    /\b\d{1,5}\s+(?:[A-Za-z0-9.]{1,30}\s+){1,15}(?:St|Street|Ave|Avenue|Rd|Road|Ln|Lane|Dr|Drive|Blvd|Way|Ct|Court)\b\.?/gi,
     'ADDRESS',
     map,
   );

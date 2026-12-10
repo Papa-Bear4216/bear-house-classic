@@ -125,3 +125,13 @@ describe('street address masking', () => {
     expect(performance.now() - start).toBeLessThan(1000);
   });
 });
+
+describe('long street names', () => {
+  it.each(['1200 N W Dr Martin Luther King Jr Blvd', '3 at the office on 1500 St James Avenue'])(
+    'masks through the last street suffix in %s',
+    (input) => {
+      const { maskedText } = maskForCloud(`Appt at ${input}`, { members: [] });
+      expect(maskedText).toBe('Appt at [ADDRESS_1]');
+    },
+  );
+});
