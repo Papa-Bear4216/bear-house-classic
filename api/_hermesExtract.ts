@@ -49,7 +49,12 @@ export const HERMES_EXTRACT_SCHEMA: CheapJsonSchema = {
         items: {
           type: 'object',
           additionalProperties: false,
-          required: ['observation_id', 'action_type', 'confidence', 'title', 'quote'],
+          // Strict mode on OpenAI models rejects the request unless every
+          // property is listed. Optional fields are nullable instead.
+          required: [
+            'observation_id', 'action_type', 'confidence', 'title', 'due_date',
+            'time', 'amount', 'category', 'person', 'notes', 'quote',
+          ],
           properties: {
             observation_id: { type: 'string' },
             action_type: { type: 'string', enum: [...ALLOWED_EXTRACT_ACTIONS] },
@@ -218,6 +223,8 @@ export async function extractHermesActions(
           lane: classification.lane,
           prompt: buildExtractionPrompt(promptEntries),
           jsonSchema: HERMES_EXTRACT_SCHEMA,
+          // The model's reasoning counts against this; 600 (the default) came back empty.
+          maxTokens: 4000,
           dailyTokenCap: input.householdSettings.dailyTokenCap,
         },
         deps.routerDeps,

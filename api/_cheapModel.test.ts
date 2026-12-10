@@ -43,6 +43,22 @@ describe('cheap model tier', () => {
     expect(init.headers.Authorization).toBe('Bearer vck_x');
   });
 
+  it('treats an account block (401/402/403) like a limit and logs why, without the token', async () => {
+    process.env.AI_GATEWAY_API_KEY = 'vck_secret';
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    for (const status of [401, 402, 403]) {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ error: { type: 'byok_requires_paid_credits' } }), { status }),
+      ));
+      expect((await tryCheapModelDetailed('hello')).status).toBe('limit');
+    }
+    const logged = log.mock.calls.flat().join(' ');
+    expect(logged).toContain('byok_requires_paid_credits');
+    expect(logged).toContain('403');
+    expect(logged).not.toContain('vck_secret');
+    log.mockRestore();
+  });
+
   it('A16: maps 429 to limit, a timeout to timeout, and bad JSON to invalid', async () => {
     process.env.AI_GATEWAY_API_KEY = 'vck_x';
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('slow down', { status: 429 })));

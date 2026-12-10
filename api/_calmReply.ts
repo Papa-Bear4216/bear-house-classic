@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { tryCheapModelDetailed } from './_cheapModel.js';
+import { FREE_TIER_MODEL, tryCheapModelDetailed } from './_cheapModel.js';
 import {
   analyzeMessageTone,
   buildCalmReplyPrompt,
@@ -56,6 +56,7 @@ export async function rewriteCalmReplyServer(input: {
   });
 
   const detailed = await tryCheapModelDetailed(prompt, {
+    model: FREE_TIER_MODEL,
     maxTokens: 450,
     jsonSchema: CALM_REPLY_JSON_SCHEMA,
     effort: 'minimal',
