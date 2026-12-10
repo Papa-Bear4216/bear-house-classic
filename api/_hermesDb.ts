@@ -5,12 +5,15 @@
 import { supabaseRestUrl, supabaseServiceHeaders } from './_db.js';
 import type {
   HermesActionRow,
+  HermesChatRunRow,
+  HermesChatRunStatus,
   HermesCircuitRow,
   HermesDigestRow,
   HermesMemberSettingsRow,
   HermesModelCallRow,
   HermesObservationRow,
   HermesRunRow,
+  HermesRunStepRow,
   HermesSettingsRow,
   HermesSharedListRow,
   HermesSourceCursorRow,
@@ -418,4 +421,145 @@ export async function dbMarkHermesDigestPushed(
     },
   );
   if (!res.ok) throw new Error(`dbMarkHermesDigestPushed failed: ${res.status}`);
+}
+
+export async function dbInsertHermesChatRun(
+  row: Omit<HermesChatRunRow, 'id' | 'created_at' | 'updated_at'>,
+): Promise<HermesChatRunRow> {
+  const res = await fetch(supabaseRestUrl('hermes_chat_runs'), {
+    method: 'POST',
+    headers: supabaseServiceHeaders({ Prefer: 'return=representation' }),
+    body: JSON.stringify(row),
+  });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '');
+    throw new Error(`dbInsertHermesChatRun failed: ${res.status} ${detail}`);
+  }
+  const rows = (await res.json()) as HermesChatRunRow[];
+  if (!rows[0]) throw new Error('dbInsertHermesChatRun returned no row');
+  return rows[0];
+}
+
+export async function dbGetHermesChatRun(
+  householdId: string,
+  runId: string,
+): Promise<HermesChatRunRow | null> {
+  const res = await fetch(
+    supabaseRestUrl(
+      `hermes_chat_runs?household_id=eq.${encodeURIComponent(householdId)}&id=eq.${encodeURIComponent(runId)}&select=*&limit=1`,
+    ),
+    { headers: supabaseServiceHeaders() },
+  );
+  if (!res.ok) throw new Error(`dbGetHermesChatRun failed: ${res.status}`);
+  const rows = (await res.json()) as HermesChatRunRow[];
+  return rows[0] ?? null;
+}
+
+/** Returns null when no row matched, including when the status is no longer expectedStatus. */
+export async function dbUpdateHermesChatRun(
+  householdId: string,
+  runId: string,
+  patch: Partial<Pick<
+    HermesChatRunRow,
+    | 'status'
+    | 'wait_reason'
+    | 'current_step'
+    | 'pending_work'
+    | 'blocker'
+    | 'resume_after'
+    | 'iteration_count'
+    | 'tool_call_count'
+    | 'last_error'
+    | 'completed_at'
+  >>,
+  expectedStatus: HermesChatRunStatus,
+): Promise<HermesChatRunRow | null> {
+  const res = await fetch(
+    supabaseRestUrl(
+      `hermes_chat_runs?household_id=eq.${encodeURIComponent(householdId)}&id=eq.${encodeURIComponent(runId)}&status=eq.${encodeURIComponent(expectedStatus)}`,
+    ),
+    {
+      method: 'PATCH',
+      headers: supabaseServiceHeaders({ Prefer: 'return=representation' }),
+      body: JSON.stringify(patch),
+    },
+  );
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '');
+    throw new Error(`dbUpdateHermesChatRun failed: ${res.status} ${detail}`);
+  }
+  const rows = (await res.json()) as HermesChatRunRow[];
+  return rows[0] ?? null;
+}
+
+export async function dbGetHermesRunStepByIdempotency(
+  householdId: string,
+  idempotencyKey: string,
+): Promise<HermesRunStepRow | null> {
+  const res = await fetch(
+    supabaseRestUrl(
+      `hermes_run_steps?household_id=eq.${encodeURIComponent(householdId)}&idempotency_key=eq.${encodeURIComponent(idempotencyKey)}&select=*&limit=1`,
+    ),
+    { headers: supabaseServiceHeaders() },
+  );
+  if (!res.ok) throw new Error(`dbGetHermesRunStepByIdempotency failed: ${res.status}`);
+  const rows = (await res.json()) as HermesRunStepRow[];
+  return rows[0] ?? null;
+}
+
+/** Claim a step. created=false means the idempotency key was already taken. */
+export async function dbInsertHermesRunStep(
+  row: Omit<HermesRunStepRow, 'id' | 'created_at'>,
+): Promise<{ row: HermesRunStepRow; created: boolean }> {
+  const res = await fetch(
+    supabaseRestUrl('hermes_run_steps?on_conflict=household_id,idempotency_key'),
+    {
+      method: 'POST',
+      headers: supabaseServiceHeaders({ Prefer: 'resolution=ignore-duplicates,return=representation' }),
+      body: JSON.stringify(row),
+    },
+  );
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '');
+    throw new Error(`dbInsertHermesRunStep failed: ${res.status} ${detail}`);
+  }
+  const inserted = (await res.json()) as HermesRunStepRow[];
+  if (inserted[0]) return { row: inserted[0], created: true };
+
+  const existing = await dbGetHermesRunStepByIdempotency(row.household_id, row.idempotency_key);
+  if (!existing) throw new Error('dbInsertHermesRunStep: conflict ignored but existing row not found');
+  return { row: existing, created: false };
+}
+
+export async function dbUpdateHermesRunStep(
+  householdId: string,
+  stepId: string,
+  patch: Partial<Pick<
+    HermesRunStepRow,
+    | 'status'
+    | 'action_id'
+    | 'result'
+    | 'error_code'
+    | 'error_message'
+    | 'started_at'
+    | 'finished_at'
+    | 'attempt'
+  >>,
+): Promise<HermesRunStepRow | null> {
+  const res = await fetch(
+    supabaseRestUrl(
+      `hermes_run_steps?household_id=eq.${encodeURIComponent(householdId)}&id=eq.${encodeURIComponent(stepId)}`,
+    ),
+    {
+      method: 'PATCH',
+      headers: supabaseServiceHeaders({ Prefer: 'return=representation' }),
+      body: JSON.stringify(patch),
+    },
+  );
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '');
+    throw new Error(`dbUpdateHermesRunStep failed: ${res.status} ${detail}`);
+  }
+  const rows = (await res.json()) as HermesRunStepRow[];
+  return rows[0] ?? null;
 }

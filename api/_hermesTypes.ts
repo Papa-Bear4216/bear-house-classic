@@ -207,6 +207,9 @@ export interface HermesRunStepRow {
   created_at: string;
 }
 
+/** evidence.origin on hermes_actions rows created by the chat executor. */
+export const HERMES_CHAT_ORIGIN = 'hermes_chat';
+
 export const HERMES_TABLES = [
   'hermes_settings',
   'hermes_member_settings',
