@@ -51,4 +51,10 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Updated `supabase/tests/hermes_phase1_rls.sql` and `api/_hermesPhase1.test.ts` to verify null, non-object, missing-id, and blank-id rejections on new keys plus `authenticated` privilege denial in PGlite.
 - Fixed SonarCloud `typescript:S2871` in `src/lib/syncMerge.ts` (`canonical` now sorts object keys with `a.localeCompare(b)`).
 
-
+## 2026-12-10 — Claude Code — Hermes server executor foundation
+**Metrics:** claude-sonnet-5-5 · tokens `not metered` · wall time `not metered` · 17 files
+- Added `hermes_chat_runs` and `hermes_run_steps` (`20261210190000_hermes_chat_runs.sql`, **not applied to any live database**), a run status service, and a server executor for addTask, addShopping, addAppointment, addPromise and logEmotion. Nothing calls the executor yet. The non-admin tool list now has one definition.
+- Changed from the orchestrator handoff: promises and moods use the keys the app reads (`family_promises`, `emotion_logs`), and items go on the shared list with no row owner, because a row owner would hide the whole list from everyone else.
+- The pickups approval path only understands email pickups, so chat records are left out of the pickups card and approving a chat proposal returns 409. Chat approvals still have to be built.
+- Independent review (Claude subagent) found no cross-household or cross-member access. Fixed: key reuse with different input, writes to inactive runs, garage-cover toggle without approval, mood field names, chat rows on the pickups card.
+- Open before wiring into chat: a step left `executing` has no recovery; server items append while screens expect newest first; no near-duplicate merge. The browser executor still saves moods under field names the screen does not read. Node 22: 1718 tests pass; 4 that failed before this work still fail (subscription-bridge, DeviceWarranty, two FinanceHub).
