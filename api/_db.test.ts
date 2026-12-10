@@ -6,7 +6,7 @@ import {
   dbAddHouseholdMemory, dbSetMemoryStatus, dbGetPendingMemories,
   dbLogHermesRepair, dbGetHermesRepairSummary, dbArchiveExpiredMemory,
   dbUpsertHermesWeeklyFeedback, dbCountHermesRepairsBySuccess,
-  dbCountFlaggedHermesHouseholds, dbCountPendingMemoryReview,
+  dbCountFlaggedHermesHouseholds, dbCountPendingMemoryReview, dbHitIpRateLimit,
 } from './_db';
 
 // Every function under test calls the global fetch() directly (no SDK) —
@@ -696,5 +696,26 @@ describe('dbCountPendingMemoryReview', () => {
   it('throws when the lookup fails', async () => {
     mockFetchSequence([{ ok: false, status: 500 }]);
     await expect(dbCountPendingMemoryReview()).rejects.toThrow('dbCountPendingMemoryReview failed: 500');
+  });
+});
+
+describe('dbHitIpRateLimit', () => {
+  it('calls the atomic RPC and maps the returned counter', async () => {
+    const fetchMock = mockFetchSequence([{ ok: true, json: { count: 3, window_start: 1000 } }]);
+    await expect(dbHitIpRateLimit('b', 'hash', 2000, 60_000)).resolves.toEqual({ count: 3, windowStart: 1000 });
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/rest/v1/rpc/hit_ip_rate_limit');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      p_bucket: 'b', p_ip_hash: 'hash', p_now: 2000, p_window: 60_000,
+    });
+  });
+
+  it('throws when the RPC fails so the caller can fall back', async () => {
+    mockFetchSequence([{ ok: false, status: 404 }]);
+    await expect(dbHitIpRateLimit('b', 'hash', 2000, 60_000)).rejects.toThrow('404');
+  });
+
+  it('throws when the RPC returns no row', async () => {
+    mockFetchSequence([{ ok: true, json: {} }]);
+    await expect(dbHitIpRateLimit('b', 'hash', 2000, 60_000)).rejects.toThrow('no row');
   });
 });

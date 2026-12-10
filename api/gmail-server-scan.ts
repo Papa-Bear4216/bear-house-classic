@@ -40,12 +40,19 @@ export interface GmailScanResult {
   hits: GmailHit[];
 }
 
+/** Gmail also answers 403 when a quota is hit. That grant is still valid. */
+async function isQuotaError(res: Response): Promise<boolean> {
+  const body = await res.text().catch(() => '');
+  return /rateLimitExceeded|dailyLimitExceeded|quotaExceeded/i.test(body);
+}
+
 async function fetchGmailMessages(accessToken: string, query: string, maxResults = 5): Promise<{ hits: GmailHit[]; unauthorized: boolean }> {
   const listRes = await fetch(
     `https://gmail.googleapis.com/gmail/v1/users/me/messages?q=${encodeURIComponent(query)}&maxResults=${maxResults}`,
     { headers: { Authorization: `Bearer ${accessToken}` } }
   );
-  if (listRes.status === 401 || listRes.status === 403) return { hits: [], unauthorized: true };
+  if (listRes.status === 401) return { hits: [], unauthorized: true };
+  if (listRes.status === 403) return { hits: [], unauthorized: !(await isQuotaError(listRes)) };
   if (!listRes.ok) return { hits: [], unauthorized: false };
   const list = await listRes.json() as any;
   if (!list.messages?.length) return { hits: [], unauthorized: false };

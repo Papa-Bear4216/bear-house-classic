@@ -3,8 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mockTryCheapModelDetailed = vi.fn();
 const mockDbGet = vi.fn();
 const mockDbSet = vi.fn();
-const mockDbGetIpRateLimit = vi.fn();
-const mockDbSetIpRateLimit = vi.fn();
+const mockDbHitIpRateLimit = vi.fn();
 const mockResolveHouseholdId = vi.fn();
 
 vi.mock('./_cheapModel.js', () => ({
@@ -14,14 +13,13 @@ vi.mock('./_cheapModel.js', () => ({
 vi.mock('./_db.js', () => ({
   dbGet: (...args: unknown[]) => mockDbGet(...args),
   dbSet: (...args: unknown[]) => mockDbSet(...args),
-  dbGetIpRateLimit: (...args: unknown[]) => mockDbGetIpRateLimit(...args),
-  dbSetIpRateLimit: (...args: unknown[]) => mockDbSetIpRateLimit(...args),
+  dbHitIpRateLimit: (...args: unknown[]) => mockDbHitIpRateLimit(...args),
   resolveHouseholdId: (...args: unknown[]) => mockResolveHouseholdId(...args),
 }));
 
 import handler from './calm-reply';
 
-const ipRateLimitData = new Map<string, unknown>();
+const ipRateLimitData = new Map<string, { count: number; windowStart: number }>();
 
 function makeRequest(body: unknown, opts: { method?: string; ip?: string; auth?: string } = {}): Request {
   const headers: Record<string, string> = {
@@ -39,11 +37,14 @@ function makeRequest(body: unknown, opts: { method?: string; ip?: string; auth?:
 beforeEach(() => {
   vi.resetAllMocks();
   ipRateLimitData.clear();
-  mockDbGetIpRateLimit.mockImplementation(async (bucket: string, ipHash: string) =>
-    ipRateLimitData.get(`${bucket}:${ipHash}`) ?? null,
-  );
-  mockDbSetIpRateLimit.mockImplementation(async (bucket: string, ipHash: string, state: unknown) => {
-    ipRateLimitData.set(`${bucket}:${ipHash}`, state);
+  mockDbHitIpRateLimit.mockImplementation(async (bucket: string, ipHash: string, now: number, windowMs: number) => {
+    const key = `${bucket}:${ipHash}`;
+    const old = ipRateLimitData.get(key);
+    const next = !old || now - old.windowStart >= windowMs
+      ? { count: 1, windowStart: now }
+      : { count: old.count + 1, windowStart: old.windowStart };
+    ipRateLimitData.set(key, next);
+    return next;
   });
   vi.useRealTimers();
 });
@@ -128,10 +129,8 @@ describe('/api/calm-reply', () => {
         expect(JSON.stringify(call)).not.toContain(sentinel);
       }
     }
-    expect(mockDbGetIpRateLimit).toHaveBeenCalled();
-    expect(mockDbSetIpRateLimit).toHaveBeenCalled();
-    expect(JSON.stringify(mockDbGetIpRateLimit.mock.calls)).not.toContain(sentinel);
-    expect(JSON.stringify(mockDbSetIpRateLimit.mock.calls)).not.toContain(sentinel);
+    expect(mockDbHitIpRateLimit).toHaveBeenCalled();
+    expect(JSON.stringify(mockDbHitIpRateLimit.mock.calls)).not.toContain(sentinel);
     expect(mockDbGet).not.toHaveBeenCalled();
     expect(mockDbSet).not.toHaveBeenCalled();
     expect(mockResolveHouseholdId).not.toHaveBeenCalled();
