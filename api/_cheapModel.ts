@@ -18,6 +18,8 @@
  * https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions/reasoning
  */
 
+import { logError } from './_log.js';
+
 const GATEWAY_CHAT_URL = 'https://ai-gateway.vercel.sh/v1/chat/completions';
 // Quality first, cost second: Haiku 5.5 costs the same as Flash-Lite ($0.10/$0.50 vs $0.10/$0.40 per M)
 // and is the safer default for JSON extraction; flash-lite stays a candidate pending an eval.
@@ -93,6 +95,16 @@ function result(
   return { text, usage: estimated(prompt, output), tokenSource: 'estimated', status };
 }
 
+// Only the short error code is logged: the full body can echo request details.
+async function readErrorType(res: Response): Promise<string | null> {
+  try {
+    const data = (await res.json()) as { error?: { type?: unknown } };
+    return typeof data?.error?.type === 'string' ? data.error.type : null;
+  } catch {
+    return null;
+  }
+}
+
 function isTimeout(err: unknown): boolean {
   if (!err || typeof err !== 'object') return false;
   const name = (err as { name?: string }).name;
@@ -133,8 +145,15 @@ export async function tryCheapModelDetailed(prompt: string, options: CheapModelO
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(20_000),
     });
-    if (res.status === 429) return result('limit', null, prompt, '', null);
-    if (!res.ok) return result('error', null, prompt, '', null);
+    if (!res.ok) {
+      const errorType = await readErrorType(res);
+      logError('cheap-model', `AI Gateway returned ${res.status}`, { status: res.status, errorType, model: body.model });
+      // A rate limit or an account block (bad key, no credit) is not the model's
+      // fault. 'limit' makes the router pause and retry later; 'error' would add
+      // a strike, and two strikes stop Hermes until someone resets it by hand.
+      const blocked = [401, 402, 403, 429].includes(res.status);
+      return result(blocked ? 'limit' : 'error', null, prompt, '', null);
+    }
 
     let data: unknown;
     try {
