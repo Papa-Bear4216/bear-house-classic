@@ -190,6 +190,31 @@ describe('PR 10: hermes-actions & morning digest (A11, A20, A26)', () => {
     expect(writeCalls).toBe(0);
   });
 
+  it('does not apply a chat proposal through the pickup approval path, but allows rejecting it', async () => {
+    const proposal = makeAction({
+      action_type: 'controlDevice',
+      decision: 'proposal',
+      verified: false,
+      payload: { domain: 'lock', service: 'unlock', entityId: 'lock.front_door' },
+      evidence: { origin: 'hermes_chat' },
+      undo_payload: null,
+      target_key: null,
+      target_item_id: null,
+    });
+    const writes: unknown[] = [];
+    const deps = makeDeps({ householdId: 'hh-1', memberId: 'm-parent-a', role: 'admin', canControlDevices: true }, [proposal]);
+    const handler = createHermesActionsHandler({ ...deps, upsertItem: async (...args) => { writes.push(args); return []; } });
+    const post = (op: string) => handler(new Request('https://example.test/api/hermes-actions', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer tok-a', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ op, actionId: 'act-1' }),
+    }));
+
+    expect((await post('approve')).status).toBe(409);
+    expect(writes).toEqual([]);
+    expect((await post('reject')).status).toBe(200);
+  });
+
   it('does not mark a fallback digest delivered when it has no persisted id', async () => {
     const action = makeAction({ decision: 'proposal' });
     const baseDeps = makeDeps(

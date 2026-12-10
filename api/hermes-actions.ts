@@ -37,7 +37,7 @@ import {
   type HermesMemberSettings,
   type HouseholdRole,
 } from './_hermesSettings.js';
-import type { HermesActionRow, HermesDigestRow, HermesSharedListRow } from './_hermesTypes.js';
+import { HERMES_CHAT_ORIGIN, type HermesActionRow, type HermesDigestRow, type HermesSharedListRow } from './_hermesTypes.js';
 import { checkRateLimit } from './_rateLimit.js';
 import {
   error as errJson,
@@ -224,6 +224,11 @@ export function createHermesActionsHandler(deps: HermesActionsDeps = {}) {
     }
 
     if (op === 'approve') {
+      // applyHermesAction only understands email pickups. It would turn a chat
+      // proposal (an unlock, a deletion) into a placeholder task.
+      if (action.evidence?.origin === HERMES_CHAT_ORIGIN) {
+        return errJson('This request cannot be approved here yet', 409);
+      }
       const payload = action.payload as {
         title?: string;
         dueDate?: string | null;
