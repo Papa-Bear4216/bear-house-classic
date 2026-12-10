@@ -542,6 +542,21 @@ describe('household data cache isolation', () => {
     expect(store.get('sb-abc-auth-token')).toBe('session');
   });
 
+  it("keeps a child's device-only journal through sign-out and a household switch", async () => {
+    const journal = '[{"id":"e1","body":"my secret"}]';
+    await pullFromCloud('household-A');
+    store.set('familyos_kid_journal_kid-1', journal);
+    store.set('familyos_kid_rooms', '{}');
+
+    clearLocalHouseholdCache();
+    expect(store.get('familyos_kid_journal_kid-1')).toBe(journal);
+    expect(store.has('familyos_kid_rooms')).toBe(false);
+
+    await pullFromCloud('household-A');
+    await pullFromCloud('household-B');
+    expect(store.get('familyos_kid_journal_kid-1')).toBe(journal);
+  });
+
   it('clears the cache and owner marker on sign-out', async () => {
     await pullFromCloud('household-A');
     store.set('familyos_messages', 'x');
