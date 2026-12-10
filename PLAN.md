@@ -19,7 +19,7 @@ Co-parenting multi-household support, statutory disclosure tracking (`coparent_d
 
 Local & CI verification: 0 type errors across all 3 tsconfigs (app, vite, and api), 0 ESLint errors (8 pre-existing warnings in legacy UI components), full test suite passing in CI, and remote Supabase schema migrations verified live.
 
-Still open from the broader roadmap: visible sync/offline indicator in the UI (Milestone 1); Hermes Copilot structured action outputs (Milestone 2); global/household feature flags (Milestone 3); upgrade CI and Vercel runtime from Node 20 to Node 22 ahead of deprecation; English/Spanish localization; health UI; and runbooks/ADR documentation. Do not mark this work order complete until the remaining roadmap milestones are implemented or given a specific evidence-backed disposition.
+Still open from the broader roadmap: visible sync/offline indicator in the UI (Milestone 1); one retry for rejected Hermes actions (Milestone 2); global/household feature flags (Milestone 3); upgrade CI and Vercel runtime from Node 20 to Node 22 ahead of deprecation; English/Spanish localization; health UI; and runbooks/ADR documentation. Do not mark this work order complete until the remaining roadmap milestones are implemented or given a specific evidence-backed disposition.
 
 ## Immediate Next Milestones (Roadmap)
 
@@ -29,11 +29,9 @@ Still open from the broader roadmap: visible sync/offline indicator in the UI (M
 - **Implementation**: Expose reactive connection and queue state using `useSyncExternalStore` (subscribing to `sync.ts` listeners and `src/lib/offlineQueue.ts` queue changes) rather than polling per render.
 - **Scope**: `src/components/AppLayout.tsx`, `src/lib/sync.ts`, `src/lib/offlineQueue.ts`.
 
-### Milestone 2 (P1): Hermes Action Structured Outputs & Strict Schemas
-- **Background**: Hermes action execution currently relies on prompt-based JSON extraction from markdown fences, which is vulnerable to hallucinated fields or markdown formatting quirks.
-- **Goal**: Transition Hermes Copilot agent actions to LLM structured outputs / function tool-calling with strict JSON Schema / Zod validation before client dispatch.
-- **Failure Mode & Resiliency**: On tool schema validation failure, retry once with schema correction error context; if retry fails, degrade gracefully to a plain text conversational response. Maintain backwards-compatible fallback during rollout.
-- **Scope**: `api/chat.ts`, `src/lib/hermesActions.ts`, `src/components/familyos/HermesChat.tsx`.
+### Milestone 2 (P1): Hermes Action Structured Outputs — MOSTLY DONE (checked 2026-12-09)
+- **Done**: Hermes uses native tool calls (`api/_hermesTools.ts`) and validates each one on the server (`isValidCall` in `api/chat.ts`) before the app runs it.
+- **Still open**: an action that fails validation is dropped. Retry once with the error context.
 
 ### Milestone 3 (P1): Household & Global Feature Flags Engine
 - **Background**: Gradual rollouts and per-household beta feature toggles (e.g., experimental Hermes tools, co-parenting UI, automated finance sync) currently require manual code gates.

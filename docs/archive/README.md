@@ -11,3 +11,7 @@ actual code.
   (see `api/_notify.ts`, `api/register-push-token.ts`, `src/lib/push.ts`,
   `supabase/migrations/20260805000001_add_device_tokens.sql`). Kept here as
   the historical rationale for design decisions, not as a build guide.
+- `2026-07-22-hermes-generic-action-registry-design.md` / `-plan.md` — lets
+  Hermes add, update, delete, and clear items in any list in the app. Built and
+  on `master` (see `src/lib/hermesActions.ts`, `src/lib/hermesActionExecutor.ts`,
+  `api/_hermesTools.ts`).
