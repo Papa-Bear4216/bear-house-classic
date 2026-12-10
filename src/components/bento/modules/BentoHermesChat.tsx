@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Bot, Send, Trash2, Zap, Loader2, Sparkles, AlertCircle } from 'lucide-react';
 import { useAppContext } from '@/contexts/AppContext';
 import HermesPrivateCard from '@/components/familyos/HermesPrivateCard';
+import { hasPrivateRequest } from '@/lib/hermesPrivate';
 import { getAccessToken } from '@/lib/householdAuth';
 import { apiUrl } from '@/lib/api';
 import { executeAction, type Action } from '@/lib/hermesActionExecutor';
@@ -193,7 +194,7 @@ export const BentoHermesChatExpanded: React.FC = () => {
             continue;
           }
         }
-        const { result: actionResult, ok, kind } = await executeAction(action, defaultPerson, householdMembers, scope.memberId || undefined, { allowMoney: isAdult });
+        const { result: actionResult, ok, kind } = await executeAction(action, defaultPerson, householdMembers, scope.memberId || undefined, { allowMoney: isAdult, privateTurn: hasPrivateRequest(result.data?.actions) });
         outcomes.push({ ok, result: actionResult, type: action.type, kind });
       }
 

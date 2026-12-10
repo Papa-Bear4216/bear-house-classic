@@ -1,3 +1,5 @@
+import { composeHermesReply } from './hermesTruth';
+import { hasPrivateRequest } from './hermesPrivate';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KEYS, loadJSON } from './familyos';
 import { apiUrl } from './api';
@@ -421,10 +423,44 @@ describe('executeAction private items', () => {
     expect(storage.size).toBe(0);
   });
 
-  it('reports a network failure without saving anywhere', async () => {
-    fetchMock.mockRejectedValue(new Error('offline'));
-    await expect(run('addTask', { text: 'X', private: true })).resolves.toMatchObject({ ok: false });
+  it.each([
+    ['the connection drops', () => fetchMock.mockRejectedValue(new Error('offline'))],
+    ['the server times out', () => fetchMock.mockResolvedValue(new Response('Gateway Timeout', { status: 504 }))],
+    ['the server cannot undo a half save', () => fetchMock.mockResolvedValue(reply({ error: 'Check your private list.', uncertain: true }, 502))],
+  ])('does not say nothing was saved when %s', async (_why, arrange) => {
+    arrange();
+    const outcome = await run('addTask', { text: 'X', private: true });
+
+    expect(outcome).toMatchObject({ ok: false, kind: 'report' });
+    expect(composeHermesReply('', [outcome])).toContain('Check your private list');
+    expect(composeHermesReply('', [outcome])).not.toContain('Nothing was saved');
     expect(storage.size).toBe(0);
+  });
+
+  it.each([
+    ['updateMemory', { note: 'The ring size is 6' }],
+    ['saveHouseholdBatch', { tasks: [{ text: 'Call the jeweler' }] }],
+    ['addTask', { text: 'Call the jeweler' }],
+    ['notifyPerson', { person: 'Sam', message: 'Ring size is 6' }],
+  ] as const)('holds back %s in a message that also has something private', async (type, params) => {
+    await expect(
+      executeAction({ type, params }, 'Robin', [], 'member-1', { privateTurn: true }),
+    ).resolves.toMatchObject({ ok: false, result: expect.stringContaining('separate message') });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(storage.size).toBe(0);
+  });
+
+  it('still saves the private item itself in that message', async () => {
+    fetchMock.mockResolvedValue(reply({ ok: true, sharedWith: null, lists: {} }));
+    await expect(
+      executeAction({ type: 'addTask', params: { text: 'X', private: true } }, 'Robin', [], 'member-1', { privateTurn: true }),
+    ).resolves.toMatchObject({ ok: true });
+  });
+
+  it('knows when a message has something private in it', () => {
+    expect(hasPrivateRequest([{ params: { text: 'a' } }, { params: { shareWith: 'Sam' } }])).toBe(true);
+    expect(hasPrivateRequest([{ params: { text: 'a' } }])).toBe(false);
+    expect(hasPrivateRequest(undefined)).toBe(false);
   });
 
   it('refuses a private request on an action that cannot be private', async () => {

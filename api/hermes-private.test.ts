@@ -151,6 +151,33 @@ describe('saving a private item', () => {
     expect(keysInUse()).toEqual([]);
   });
 
+  it('does not blank your list when a later read fails', async () => {
+    const store = new Map<string, Item[]>([['household_tasks:owner:m-alex', [{ id: 'old', text: 'Earlier' }]]]);
+    const { as } = setup(store);
+    let reads = 0;
+    const res = await as('m-alex', { getKey: async (key) => (++reads === 1 ? store.get(key) : null) })(add({ text: 'X', private: true }));
+
+    expect(res.status).toBe(200);
+    expect((await res.json() as { lists: Record<string, Item[]> }).lists['household_tasks:owner:m-alex'].map((r) => r.id)).toEqual(['old', 'item-1']);
+  });
+
+  it('does not claim nothing was saved when it cannot undo a half-finished save', async () => {
+    const { store, as } = setup();
+    const res = await as('m-alex', {
+      upsertItem: async (_h, key, item) => {
+        if (key.endsWith('m-sam')) throw new Error('database unavailable');
+        store.set(key, [item]);
+        return [item];
+      },
+      removeItem: async () => { throw new Error('database unavailable'); },
+    })(add({ text: 'X', private: true, shareWith: 'Sam' }));
+    const body = await res.json() as { error: string; uncertain?: boolean };
+
+    expect(res.status).toBe(502);
+    expect(body.uncertain).toBe(true);
+    expect(body.error).toContain('Check your private list');
+  });
+
   it('reports failure when the saved item cannot be read back', async () => {
     const { as, keysInUse } = setup();
     const res = await as('m-alex', { getKey: async () => [] })(add({ text: 'X', private: true }));
@@ -172,6 +199,24 @@ describe('finishing or deleting a private item', () => {
     expect((await as('m-sam')(change('complete'))).status).toBe(200);
     expect(store.get('household_tasks:owner:m-alex')![0]).toMatchObject({ completed: true, ownerMemberId: 'm-alex' });
     expect(store.get('household_tasks:owner:m-sam')![0]).toMatchObject({ completed: true, ownerMemberId: 'm-sam' });
+  });
+
+  it.each(['complete', 'delete'] as const)('returns the right list after %s even if a later read fails', async (op) => {
+    const { store, as } = await shared();
+    const key = 'household_tasks:owner:m-alex';
+    store.set(key, [...store.get(key)!, { id: 'keep', text: 'Another' }]);
+    const seen = new Set<string>();
+    const res = await as('m-alex', {
+      getKey: async (k) => {
+        if (seen.has(k)) return null;
+        seen.add(k);
+        return store.get(k) ?? [];
+      },
+    })(change(op));
+    const rows = (await res.json() as { lists: Record<string, Item[]> }).lists[key];
+
+    expect(rows.map((r) => r.id)).toEqual(op === 'delete' ? ['keep'] : ['item-1', 'keep']);
+    if (op === 'complete') expect(rows[0].completed).toBe(true);
   });
 
   it('removes both copies when the creator deletes it', async () => {

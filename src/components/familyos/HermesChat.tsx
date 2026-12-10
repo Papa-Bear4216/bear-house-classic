@@ -3,6 +3,7 @@ import { hermesModelIdForTier, type HermesModelTier } from '@/lib/hermesModels';
 import { buildSystemPrompt, extractClientSnapshot } from '@/lib/hermesPrompt';
 import { executeAction, type Action, type ActionType } from '@/lib/hermesActionExecutor';
 import HermesPrivateCard from './HermesPrivateCard';
+import { hasPrivateRequest } from '@/lib/hermesPrivate';
 import { collectKnownLabels } from '@/lib/hermesKnownLabels';
 import { composeHermesReply } from '@/lib/hermesTruth';
 import { useOptionalBentoGrid } from '@/components/bento/BentoGridContext';
@@ -346,7 +347,7 @@ const HermesChat: React.FC = () => {
           continue;
         }
       }
-      const { result, ok, kind } = await executeAction(action, defaultPerson, householdMembers, currentUser?.id, { allowMoney: isAdult });
+      const { result, ok, kind } = await executeAction(action, defaultPerson, householdMembers, currentUser?.id, { allowMoney: isAdult, privateTurn: hasPrivateRequest(response.actions) });
       executed.push({ ...action, result, ok, kind });
       // Update memory counter if memory was updated
       if (action.type === 'updateMemory') {

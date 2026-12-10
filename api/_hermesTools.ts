@@ -343,7 +343,7 @@ export const HERMES_TOOLS: ToolDefinition[] = [
   },
   {
     name: 'saveHouseholdBatch',
-    description: 'Save every item from a brain dump in one write. Use this whenever the user lists more than one task, shopping item, bill, appointment, or activity. Each entry is saved, updated, or skipped when it duplicates something already listed. Do not claim they were saved.',
+    description: 'Save every item from a brain dump in one write. Use this whenever the user lists more than one task, shopping item, bill, appointment, or activity. Each entry is saved, updated, or skipped when it duplicates something already listed. Do not claim they were saved. Never use this for anything the user asked to keep private; use the single add tools with private true.',
     input_schema: {
       type: 'object',
       properties: {

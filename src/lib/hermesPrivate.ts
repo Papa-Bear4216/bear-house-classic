@@ -18,9 +18,16 @@ export const PRIVATE_LISTS = [
 
 export const PRIVATE_CHANGED_EVENT = 'hermes-private-changed';
 
+/** True if any action in one reply asks for privacy. */
+export function hasPrivateRequest(actions: { params?: Record<string, unknown> }[] | undefined): boolean {
+  return !!actions?.some((action) => action.params?.private || action.params?.shareWith);
+}
+
 export interface PrivateResult {
   ok: boolean;
   error?: string;
+  /** The item may or may not have been saved. */
+  uncertain?: boolean;
   sharedWith?: string | null;
 }
 
@@ -39,7 +46,9 @@ export interface PrivateItem {
   sharedBy?: string;
 }
 
-async function send(body: unknown, failure: string): Promise<PrivateResult> {
+const UNSURE = 'Could not reach the server. Check your private list before trying again.';
+
+async function send(body: unknown): Promise<PrivateResult> {
   try {
     const token = await getAccessToken();
     const res = await fetch(apiUrl('/api/hermes-private'), {
@@ -48,7 +57,11 @@ async function send(body: unknown, failure: string): Promise<PrivateResult> {
       body: JSON.stringify(body),
     });
     const data = await res.json().catch(() => null);
-    if (!res.ok || !data?.ok) return { ok: false, error: data?.error || failure };
+    if (!res.ok || !data?.ok) {
+      // Only an error message from our own route says for sure what happened.
+      const error = typeof data?.error === 'string' ? data.error : '';
+      return error && !data.uncertain ? { ok: false, error } : { ok: false, uncertain: true, error: error || UNSURE };
+    }
     // Local cache only. saveJSON would try to push these, and the server
     // refuses client writes to private rows.
     for (const [key, rows] of Object.entries(data.lists ?? {})) localStorage.setItem(key, JSON.stringify(rows));
@@ -56,16 +69,16 @@ async function send(body: unknown, failure: string): Promise<PrivateResult> {
     return { ok: true, sharedWith: data.sharedWith };
   } catch {
     // The request may have reached the server before the connection dropped.
-    return { ok: false, error: 'Could not reach the server. Check your private list before trying again.' };
+    return { ok: false, uncertain: true, error: UNSURE };
   }
 }
 
 export function addPrivate(tool: string, params: Record<string, unknown>): Promise<PrivateResult> {
-  return send({ op: 'add', tool, params }, 'Could not save that privately. Nothing was added.');
+  return send({ op: 'add', tool, params });
 }
 
 export function changePrivate(op: 'complete' | 'delete', list: string, itemId: string): Promise<PrivateResult> {
-  return send({ op, list, itemId }, 'Could not change that private item.');
+  return send({ op, list, itemId });
 }
 
 export function loadPrivateItems(memberId: string) {

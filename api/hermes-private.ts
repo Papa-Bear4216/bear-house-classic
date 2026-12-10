@@ -48,6 +48,7 @@ const BodySchema = z.union([
 
 const refuse = (message: string, status: number) => json({ error: message }, status);
 const SAVE_FAILED = 'Could not save that privately. Nothing was added.';
+const SAVE_UNSURE = 'Could not finish saving that. Check your private list, and delete it there if you see it.';
 
 /** Match a full name first, then a first name. */
 function membersNamed(members: Member[], name: string): Member[] {
@@ -91,7 +92,8 @@ export function createHermesPrivateHandler(deps: HermesPrivateDeps = {}) {
     if (body.data.op !== 'add') {
       const { op, list, itemId } = body.data;
       const myKey = keyFor(list, memberId);
-      const item = (await read(myKey)).find((row) => row.id === itemId);
+      const mine = await read(myKey);
+      const item = mine.find((row) => row.id === itemId);
       if (!item) return refuse('That private item was not found.', 404);
 
       const isCreator = item.sharedBy === memberId;
@@ -109,7 +111,12 @@ export function createHermesPrivateHandler(deps: HermesPrivateDeps = {}) {
           }
           await upsertItem(householdId, myKey, { ...item, completed: true }, memberId);
         }
-        return json({ ok: true, lists: { [myKey]: await read(myKey) } });
+        // Built from what was already read: a failed re-read would look like an
+        // empty list and wipe the browser's copy.
+        const after = op === 'delete'
+          ? mine.filter((row) => row.id !== itemId)
+          : mine.map((row) => (row.id === itemId ? { ...row, completed: true } : row));
+        return json({ ok: true, lists: { [myKey]: after } });
       } catch (error) {
         console.error('Hermes private item change failed:', error);
         return refuse('Could not change that private item. Please try again.', 502);
@@ -145,22 +152,27 @@ export function createHermesPrivateHandler(deps: HermesPrivateDeps = {}) {
       : {};
 
     const written: string[] = [];
+    let myRows: Item[] = [];
     try {
       for (const holderId of other ? [memberId, other.id] : [memberId]) {
         const key = keyFor(list, holderId);
         written.push(key);
         await upsertItem(householdId, key, { ...item, ...sharing, visibility: 'owner', ownerMemberId: holderId }, holderId);
-        if (!(await read(key)).some((row) => row.id === itemId)) throw new Error(`Item missing after write to ${list}`);
+        const rows = await read(key);
+        if (!rows.some((row) => row.id === itemId)) throw new Error(`Item missing after write to ${list}`);
+        if (holderId === memberId) myRows = rows;
       }
-      const myKey = keyFor(list, memberId);
-      return json({ ok: true, sharedWith: other?.name ?? null, lists: { [myKey]: await read(myKey) } });
+      return json({ ok: true, sharedWith: other?.name ?? null, lists: { [keyFor(list, memberId)]: myRows } });
     } catch (error) {
       console.error('Hermes private save failed:', error);
+      let undone = true;
       for (const key of written) {
-        await removeItem(householdId, key, itemId)
-          .catch((cleanup) => console.error('Hermes private item could not be removed after a failure:', cleanup));
+        await removeItem(householdId, key, itemId).catch((cleanup) => {
+          undone = false;
+          console.error('Hermes private item could not be removed after a failure:', cleanup);
+        });
       }
-      return refuse(SAVE_FAILED, 502);
+      return undone ? refuse(SAVE_FAILED, 502) : json({ error: SAVE_UNSURE, uncertain: true }, 502);
     }
   };
 }
