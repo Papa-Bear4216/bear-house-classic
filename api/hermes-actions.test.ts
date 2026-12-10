@@ -215,6 +215,18 @@ describe('PR 10: hermes-actions & morning digest (A11, A20, A26)', () => {
     expect((await post('reject')).status).toBe(200);
   });
 
+  it('leaves chat records out of the overnight pickups card', async () => {
+    const pickup = makeAction({ id: 'act-pickup' });
+    const fromChat = makeAction({ id: 'act-chat', action_type: 'addShopping', payload: { name: 'Milk' }, evidence: { origin: 'hermes_chat' } });
+    const handler = createHermesActionsHandler(
+      makeDeps({ householdId: 'hh-1', memberId: 'm-parent-a', role: 'admin', canControlDevices: true }, [pickup, fromChat]),
+    );
+    const res = await handler(new Request('https://example.test/api/hermes-actions', { headers: { Authorization: 'Bearer tok-a' } }));
+    const body = (await res.json()) as { digest: { lines: unknown[] } | null; actions: { id: string }[] };
+    expect(body.actions.map((a) => a.id)).toEqual(['act-pickup']);
+    expect(body.digest?.lines).toHaveLength(1);
+  });
+
   it('does not mark a fallback digest delivered when it has no persisted id', async () => {
     const action = makeAction({ decision: 'proposal' });
     const baseDeps = makeDeps(

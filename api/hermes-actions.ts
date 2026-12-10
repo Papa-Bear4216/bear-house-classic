@@ -151,8 +151,11 @@ export function createHermesActionsHandler(deps: HermesActionsDeps = {}) {
 
     if (req.method === 'GET') {
       const allActions = await listActions(caller.householdId, 50);
+      // This feeds the overnight pickups card. Chat records have no pickup
+      // title and cannot be approved there.
       const visibleActions = allActions.filter((a) =>
-        canMemberSeeAction({ id: caller.memberId, role: caller.role }, memberSettings, a),
+        a.evidence?.origin !== HERMES_CHAT_ORIGIN
+        && canMemberSeeAction({ id: caller.memberId, role: caller.role }, memberSettings, a),
       );
 
       let digest: (Omit<HermesDigestRow, 'id' | 'created_at'> & { id?: string }) | null =

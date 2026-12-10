@@ -6,7 +6,7 @@ import {
   type HermesCallerContext,
   type HermesExecDeps,
 } from './_hermesExec';
-import type { HermesActionRow, HermesRunStepRow } from './_hermesTypes';
+import type { HermesActionRow, HermesChatRunRow, HermesRunStepRow } from './_hermesTypes';
 import { KEYS } from '../src/lib/familyos';
 import { HERMES_SNAPSHOT_KEYS } from './_familyKeys';
 import { chicagoNoon } from '../src/lib/householdDates';
@@ -51,6 +51,29 @@ function step(overrides: Partial<HermesRunStepRow> = {}): HermesRunStepRow {
   };
 }
 
+function chatRun(overrides: Partial<HermesChatRunRow> = {}): HermesChatRunRow {
+  return {
+    id: 'run-1',
+    household_id: 'house-a',
+    owner_member_id: 'member-admin',
+    visibility: 'owner',
+    goal: 'Take out the trash',
+    status: 'active',
+    wait_reason: null,
+    current_step: 0,
+    pending_work: [],
+    blocker: null,
+    resume_after: null,
+    iteration_count: 0,
+    tool_call_count: 0,
+    last_error: null,
+    created_at: NOW,
+    updated_at: NOW,
+    completed_at: null,
+    ...overrides,
+  };
+}
+
 function makeDeps() {
   const storage = new Map<string, Record<string, unknown>[]>();
   const at = (householdId: string, key: string) => storage.get(`${householdId}:${key}`) ?? [];
@@ -65,6 +88,7 @@ function makeDeps() {
       storage.set(`${householdId}:${key}`, at(householdId, key).filter((row) => row.id !== itemId));
       return at(householdId, key);
     }),
+    getRun: vi.fn(async (): Promise<HermesChatRunRow | null> => chatRun()),
     getStepByIdempotency: vi.fn(async (): Promise<HermesRunStepRow | null> => null),
     insertStep: vi.fn(async (row: Omit<HermesRunStepRow, 'id' | 'created_at'>) => ({
       created: true,
@@ -134,6 +158,15 @@ describe('Hermes executor authorization', () => {
       expect(authorizeChatTool(admin, name, {})).toEqual({ allowed: true, requiresApproval: true });
     },
   );
+});
+
+describe('Hermes garage-door safety', () => {
+  it('requires an approval to toggle a cover, which can open a garage', () => {
+    expect(authorizeChatTool(admin, 'controlDevice', { domain: 'cover', service: 'toggle', entityId: 'cover.garage' }))
+      .toEqual({ allowed: true, requiresApproval: true });
+    expect(authorizeChatTool(admin, 'controlDevice', { domain: 'light', service: 'toggle', entityId: 'light.porch' }))
+      .toEqual({ allowed: true, requiresApproval: false });
+  });
 });
 
 describe('executeChatTool input safety', () => {
@@ -233,6 +266,16 @@ describe('executeChatTool writes', () => {
     });
   });
 
+  it('saves a mood with the field names and 1-10 scale the screen reads', async () => {
+    await run('logEmotion', { person: 'Sam', emotion: 'happy', intensity: 4, note: 'Good day' });
+    expect(saved('emotion_logs')).toMatchObject({ feeling: 'happy', context: 'Good day', intensity: 8 });
+  });
+
+  it('uses the middle of the scale when no mood strength is given', async () => {
+    await run('logEmotion', { person: 'Sam', emotion: 'happy' });
+    expect(saved('emotion_logs')).toMatchObject({ intensity: 5 });
+  });
+
   it('files a shopping item under a real shopping tab', async () => {
     await run('addShopping', { name: 'Milk' });
     expect(saved('familyos_shopping')).toMatchObject({ category: 'Groceries', quantity: '1', assignedTo: 'General' });
@@ -293,10 +336,19 @@ describe('executeChatTool replay', () => {
     ['run', { run_id: 'run-other' }],
     ['member', { owner_member_id: 'member-other' }],
     ['tool', { tool_name: 'addShopping' }],
+    ['input', { tool_input: { text: 'Wash the car' } }],
+    ['step number', { step_index: 3 }],
   ])('fails closed when the same key belongs to another %s', async (_label, difference) => {
     deps.getStepByIdempotency.mockResolvedValue(step({ status: 'verified', result: stored, ...difference }));
     expect(await run('addTask', { text: 'Take out trash' })).toMatchObject({ ok: false, errorCode: 'idempotency_scope_mismatch' });
     expect(deps.upsertItem).not.toHaveBeenCalled();
+  });
+
+  it('replays when the stored input has the same fields in another order', async () => {
+    deps.getStepByIdempotency.mockResolvedValue(
+      step({ id: 'step-existing', status: 'verified', result: stored, tool_input: { priority: 'High', text: 'Take out trash' } }),
+    );
+    expect(await run('addTask', { text: 'Take out trash', priority: 'High' })).toEqual(stored);
   });
 
   it.each([
@@ -312,6 +364,31 @@ describe('executeChatTool replay', () => {
     deps.insertStep.mockResolvedValue({ created: false, row: step() });
     expect(await run('addTask', { text: 'Take out trash' })).toMatchObject({ errorCode: 'execution_in_progress' });
     expect(deps.upsertItem).not.toHaveBeenCalled();
+  });
+});
+
+describe('executeChatTool run checks', () => {
+  it.each(['waiting', 'completed', 'failed', 'cancelled'] as const)('does not write for a run that is %s', async (status) => {
+    deps.getRun.mockResolvedValue(chatRun({ status }));
+    expect(await run('addTask', { text: 'Take out trash' })).toMatchObject({ ok: false, errorCode: 'run_not_active' });
+    expect(deps.insertStep).not.toHaveBeenCalled();
+    expect(deps.upsertItem).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['is missing', null],
+    ['belongs to another member', chatRun({ owner_member_id: 'member-other' })],
+  ])('does not write for a run that %s', async (_label, found) => {
+    deps.getRun.mockResolvedValue(found);
+    expect(await run('addTask', { text: 'Take out trash' })).toMatchObject({ ok: false, errorCode: 'run_not_found' });
+    expect(deps.getRun).toHaveBeenCalledWith('house-a', 'run-1');
+    expect(deps.upsertItem).not.toHaveBeenCalled();
+  });
+
+  it('gives the activity record the same visibility as its run', async () => {
+    deps.getRun.mockResolvedValue(chatRun({ visibility: 'household' }));
+    await run('addTask', { text: 'Take out trash' });
+    expect(deps.insertAction).toHaveBeenCalledWith(expect.objectContaining({ visibility: 'household' }));
   });
 });
 

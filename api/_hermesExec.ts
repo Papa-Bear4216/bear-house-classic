@@ -1,15 +1,22 @@
 /**
  * Server-side execution of one Hermes chat tool call:
- * validate, authorize, claim the step, write, re-read, record.
+ * validate, authorize, check the run, claim the step, write, re-read, record.
  *
  * Nothing calls this yet. Only the tools in KEY_BY_TOOL write data; any other
- * allowed tool returns unsupported_server_tool. Unlike the browser executor
- * (src/lib/hermesActionExecutor.ts) it does not yet merge near-duplicates.
+ * allowed tool returns unsupported_server_tool.
+ *
+ * Fix before wiring it into chat:
+ * - A step stays 'executing' if the process dies, or the last step update
+ *   fails. Its key then answers execution_in_progress forever.
+ * - New items go to the end of the list. The browser puts them first, and some
+ *   screens show only the first entries.
+ * - Unlike the browser executor it does not merge near-duplicates.
  */
 import { dbGet } from './_db.js';
 import {
   dbFamilyDataRemoveItem,
   dbFamilyDataUpsertItem,
+  dbGetHermesChatRun,
   dbGetHermesRunStepByIdempotency,
   dbInsertHermesAction,
   dbInsertHermesRunStep,
@@ -24,8 +31,8 @@ import {
 import {
   HERMES_CHAT_ORIGIN,
   type HermesActionRow,
+  type HermesChatRunRow,
   type HermesRunStepRow,
-  type HermesVisibility,
 } from './_hermesTypes.js';
 import { inferDateFromText, parseHouseholdDate } from '../src/lib/householdDates.js';
 import { normalizeShoppingCategory } from '../src/lib/shoppingCategories.js';
@@ -63,8 +70,6 @@ export interface ExecuteChatToolOptions {
   runId: string;
   stepIndex: number;
   idempotencyKey: string;
-  /** Who may see the activity record. The item itself goes on the shared family list. */
-  visibility?: HermesVisibility;
   now?: () => number;
 }
 
@@ -77,6 +82,7 @@ export interface HermesExecDeps {
     ownerMemberId?: string | null,
   ) => Promise<unknown[]>;
   removeItem?: (householdId: string, key: string, itemId: string) => Promise<unknown[]>;
+  getRun?: (householdId: string, runId: string) => Promise<HermesChatRunRow | null>;
   getStepByIdempotency?: (householdId: string, key: string) => Promise<HermesRunStepRow | null>;
   insertStep?: (
     row: Omit<HermesRunStepRow, 'id' | 'created_at'>,
@@ -133,7 +139,12 @@ export function authorizeChatTool(
   if (!toolsAllowedForCaller(caller).has(name)) {
     return { allowed: false, requiresApproval: false, reason: 'tool_not_allowed' };
   }
-  const opensSomething = name === 'controlDevice' && (input.service === 'unlock' || input.service === 'open_cover');
+  // Toggling a cover can open a garage door.
+  const opensSomething = name === 'controlDevice' && (
+    input.service === 'unlock'
+    || input.service === 'open_cover'
+    || (input.domain === 'cover' && input.service === 'toggle')
+  );
   const clearsList = name === 'genericAction' && input.op === 'clear';
   return { allowed: true, requiresApproval: opensSomething || clearsList || PROPOSAL_TOOLS.has(name) };
 }
@@ -153,16 +164,29 @@ function fail(errorCode: string, stepId: string | null = null): HermesToolExecut
   };
 }
 
+/** JSON with sorted keys: the database does not keep key order. */
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_key, v) => (
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)))
+      : v
+  ));
+}
+
 /** Answer a repeated idempotency key from the stored step. Never runs anything. */
 function replayStep(
   step: HermesRunStepRow,
   caller: HermesCallerContext,
-  runId: string,
+  options: ExecuteChatToolOptions,
   toolName: string,
+  input: Record<string, unknown>,
 ): HermesToolExecutionResult {
-  if (step.run_id !== runId || step.owner_member_id !== caller.memberId || step.tool_name !== toolName) {
-    return fail('idempotency_scope_mismatch');
-  }
+  const sameCall = step.run_id === options.runId
+    && step.owner_member_id === caller.memberId
+    && step.step_index === options.stepIndex
+    && step.tool_name === toolName
+    && canonical(step.tool_input) === canonical(input);
+  if (!sameCall) return fail('idempotency_scope_mismatch');
   const finished = step.status === 'verified' || step.status === 'awaiting_approval';
   if (finished && step.result) {
     return { ...(step.result as HermesToolExecutionResult), stepId: step.id };
@@ -233,12 +257,14 @@ function makeItem(
       priority: text(input.priority, 'Medium'),
     };
   }
+  // The mood screen reads feeling/context on a 1-10 scale; the tool takes 1-5.
+  const strength = Math.round(Number(input.intensity));
   return {
     ...base,
     person,
-    emotion: text(input.emotion, 'neutral'),
-    intensity: Math.min(5, Math.max(1, Math.round(Number(input.intensity) || 3))),
-    note: text(input.note),
+    feeling: text(input.emotion, 'neutral'),
+    context: text(input.note),
+    intensity: strength ? Math.min(5, Math.max(1, strength)) * 2 : 5,
   };
 }
 
@@ -251,6 +277,7 @@ export async function executeChatTool(
   const getKey = deps.getKey ?? dbGet;
   const upsertItem = deps.upsertItem ?? dbFamilyDataUpsertItem;
   const removeItem = deps.removeItem ?? dbFamilyDataRemoveItem;
+  const getRun = deps.getRun ?? dbGetHermesChatRun;
   const getStep = deps.getStepByIdempotency ?? dbGetHermesRunStepByIdempotency;
   const insertStep = deps.insertStep ?? dbInsertHermesRunStep;
   const updateStep = deps.updateStep ?? dbUpdateHermesRunStep;
@@ -266,12 +293,18 @@ export async function executeChatTool(
 
   const nowMs = (options.now ?? Date.now)();
   const nowIso = new Date(nowMs).toISOString();
-  const visibility = options.visibility ?? 'owner';
 
   let stepId: string;
+  let visibility: HermesChatRunRow['visibility'];
   try {
     const existing = await getStep(caller.householdId, options.idempotencyKey);
-    if (existing) return replayStep(existing, caller, options.runId, request.name);
+    if (existing) return replayStep(existing, caller, options, request.name, input);
+
+    const run = await getRun(caller.householdId, options.runId);
+    if (!run || run.owner_member_id !== caller.memberId) return fail('run_not_found');
+    if (run.status !== 'active') return fail('run_not_active');
+    // The activity record is visible to the same people as the run and its steps.
+    visibility = run.visibility;
 
     const claimed = await insertStep({
       run_id: options.runId,
@@ -290,7 +323,7 @@ export async function executeChatTool(
       started_at: nowIso,
       finished_at: null,
     });
-    if (!claimed.created) return replayStep(claimed.row, caller, options.runId, request.name);
+    if (!claimed.created) return replayStep(claimed.row, caller, options, request.name, input);
     stepId = claimed.row.id;
   } catch (error) {
     console.error('Hermes step claim failed:', error);
