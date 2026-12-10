@@ -457,6 +457,37 @@ describe('executeAction private items', () => {
     ).resolves.toMatchObject({ ok: true });
   });
 
+  it.each([
+    'Keep this private: buy the ring',
+    'keep it a secret',
+    'Privately add milk',
+    'add a private task to call the jeweler',
+    'remind me to call the jeweler, just for me',
+    'keep this between me and Sam',
+    "don't tell anyone, I need to buy the ring",
+    'keep the surprise party private.',
+    'only I can see this one',
+    'make that private please',
+  ])('hears the privacy request in "%s"', (text) => {
+    expect(hasPrivateRequest([], text)).toBe(true);
+  });
+
+  it.each([
+    'add private school tuition to the bills',
+    'schedule a private lesson Friday',
+    'split the chores between me and Sam',
+    "add the Victoria's Secret return to my tasks",
+    'add milk to the list',
+  ])('does not treat "%s" as a privacy request', (text) => {
+    expect(hasPrivateRequest([], text)).toBe(false);
+  });
+
+  it('says "Saved" only once', async () => {
+    fetchMock.mockResolvedValue(reply({ ok: true, sharedWith: null, lists: {} }));
+    const outcome = await run('addTask', { text: 'Buy the ring', private: true });
+    expect(composeHermesReply('', [outcome])).toBe('Verified:\nSaved "Buy the ring" privately. Only you can see it.');
+  });
+
   it('knows when a message has something private in it', () => {
     expect(hasPrivateRequest([{ params: { text: 'a' } }, { params: { shareWith: 'Sam' } }])).toBe(true);
     expect(hasPrivateRequest([{ params: { text: 'a' } }])).toBe(false);

@@ -82,6 +82,23 @@ describe('realtime cleanup', () => {
   });
 });
 
+describe('private lists on a shared device', () => {
+  it("drops another member's private lists when someone else signs in", () => {
+    store.set('household_tasks:owner:member-a', '[]');
+    store.set('emotion_logs:owner:member-b', '[]');
+    store.set('household_tasks', '[]');
+
+    setSyncMemberId('member-b');
+
+    expect(store.has('household_tasks:owner:member-a')).toBe(false);
+    expect(store.has('emotion_logs:owner:member-b')).toBe(true);
+    expect(store.has('household_tasks')).toBe(true);
+    setSyncMemberId(null);
+    store.delete('emotion_logs:owner:member-b');
+    store.delete('household_tasks');
+  });
+});
+
 describe('pushToCloud write serialization', () => {
   beforeEach(async () => {
     await pullFromCloud('household-1');

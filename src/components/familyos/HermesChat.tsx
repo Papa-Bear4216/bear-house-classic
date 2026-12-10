@@ -347,7 +347,7 @@ const HermesChat: React.FC = () => {
           continue;
         }
       }
-      const { result, ok, kind } = await executeAction(action, defaultPerson, householdMembers, currentUser?.id, { allowMoney: isAdult, privateTurn: hasPrivateRequest(response.actions) });
+      const { result, ok, kind } = await executeAction(action, defaultPerson, householdMembers, currentUser?.id, { allowMoney: isAdult, privateTurn: hasPrivateRequest(response.actions, msg) });
       executed.push({ ...action, result, ok, kind });
       // Update memory counter if memory was updated
       if (action.type === 'updateMemory') {

@@ -45,7 +45,8 @@ async function savePrivately(type: string, params: Action['params']): Promise<Ac
   }
   const label = String(params.text || params.title || params.name || params.emotion || 'that');
   const who = saved.sharedWith ? `you and ${saved.sharedWith}` : 'you';
-  return { result: `Saved "${label}" privately. Only ${who} can see it.`, ok: true };
+  // 'report': the sentence already says what happened, so no "Saved:" prefix.
+  return { result: `Saved "${label}" privately. Only ${who} can see it.`, ok: true, kind: 'report' };
 }
 
 // What may still run in a reply that also has something private. Everything
@@ -66,7 +67,7 @@ export async function executeAction(
     // Must come before anything below reads or writes the shared lists.
     if (p.private || p.shareWith) return await savePrivately(action.type, p);
     if (options?.privateTurn && !SAFE_WITH_PRIVATE.has(action.type)) {
-      return { result: 'Held back so your private details stay private. Ask for it in a separate message.', ok: false };
+      return { result: 'Held back so your private details stay private. If the family can see this one, ask for it in a separate message.', ok: false };
     }
 
     // ── Tasks ──────────────────────────────────────────────────────────────

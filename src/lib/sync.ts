@@ -14,6 +14,19 @@ let householdGeneration = 0;
 
 export function setSyncMemberId(id: string | null) {
   currentMemberId = id;
+  if (id) dropOtherMembersPrivateCache(id);
+}
+
+// An expired session leaves localStorage behind. On a shared tablet the next
+// person must not inherit someone else's private lists.
+function dropOtherMembersPrivateCache(memberId: string) {
+  if (typeof localStorage === 'undefined') return;
+  const stale: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key?.includes(':owner:') && !key.endsWith(`:owner:${memberId}`)) stale.push(key);
+  }
+  stale.forEach((key) => localStorage.removeItem(key));
 }
 const listeners: Set<(key: string) => void> = new Set();
 

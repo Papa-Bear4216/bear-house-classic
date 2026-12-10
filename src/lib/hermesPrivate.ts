@@ -18,9 +18,23 @@ export const PRIVATE_LISTS = [
 
 export const PRIVATE_CHANGED_EVENT = 'hermes-private-changed';
 
-/** True if any action in one reply asks for privacy. */
-export function hasPrivateRequest(actions: { params?: Record<string, unknown> }[] | undefined): boolean {
-  return !!actions?.some((action) => action.params?.private || action.params?.shareWith);
+// A backstop for when the AI forgets to mark the item. Kept narrow so that
+// "private lesson" or "split chores between me and Sam" still save normally.
+const PRIVACY_ASK = new RegExp([
+  /\bprivately\b/,
+  /\bkeep\s+(?:it|this|that|these|those|them)\b[^.?!\n]{0,30}\b(?:private|secret)\b/,
+  /\bkeep\b[^.?!\n]{0,40}\b(?:private|secret)(?=\s*(?:[.,;:!?]|$))/,
+  /\bmake\s+(?:it|this|that|these|those|them)\s+private\b/,
+  /\bprivate\s+(?:task|reminder|note|item|appointment|promise)\b/,
+  /\b(?:just|only)\s+for\s+me\b/,
+  /\b(?:keep|just)\b[^.?!\n]{0,30}\bbetween\s+(?:us|me\s+and|you\s+and\s+me)\b/,
+  /\bonly\s+(?:i|me)\s+(?:can\s+|should\s+)?see\b/,
+  /\b(?:don['’]?t|do not)\s+(?:tell|show)\s+(?:anyone|anybody|the family|the kids)\b/,
+].map((pattern) => pattern.source).join('|'), 'i');
+
+/** True if the person asked for privacy, or any action in the reply is marked private. */
+export function hasPrivateRequest(actions: { params?: Record<string, unknown> }[] | undefined, userText = ''): boolean {
+  return PRIVACY_ASK.test(userText) || !!actions?.some((action) => action.params?.private || action.params?.shareWith);
 }
 
 export interface PrivateResult {

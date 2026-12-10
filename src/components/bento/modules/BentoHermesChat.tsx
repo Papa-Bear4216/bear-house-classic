@@ -194,7 +194,7 @@ export const BentoHermesChatExpanded: React.FC = () => {
             continue;
           }
         }
-        const { result: actionResult, ok, kind } = await executeAction(action, defaultPerson, householdMembers, scope.memberId || undefined, { allowMoney: isAdult, privateTurn: hasPrivateRequest(result.data?.actions) });
+        const { result: actionResult, ok, kind } = await executeAction(action, defaultPerson, householdMembers, scope.memberId || undefined, { allowMoney: isAdult, privateTurn: hasPrivateRequest(result.data?.actions, text) });
         outcomes.push({ ok, result: actionResult, type: action.type, kind });
       }
 

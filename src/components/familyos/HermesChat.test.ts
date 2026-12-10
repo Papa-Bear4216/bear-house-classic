@@ -168,8 +168,19 @@ describe('HermesChat', () => {
     }));
     deps.executeAction.mockResolvedValue({ result: 'ok', ok: true });
     await openChat();
-    await sendMessage('keep this private');
+    await sendMessage('do both of these');
     expect(deps.executeAction.mock.calls.map((call) => call[4].privateTurn)).toEqual([true, true]);
+  });
+
+  it('treats the reply as private when the person asked, even if the AI forgot to mark it', async () => {
+    deps.request.mockResolvedValue(Response.json({
+      text: 'Working on it.',
+      actions: [{ type: 'addTask', params: { text: 'Buy the ring' } }],
+    }));
+    deps.executeAction.mockResolvedValue({ result: 'ok', ok: true });
+    await openChat();
+    await sendMessage('keep this private: buy the ring');
+    expect(deps.executeAction.mock.calls[0][4].privateTurn).toBe(true);
   });
 
   it('denies admin-only actions for child roles', async () => {
