@@ -14,6 +14,19 @@ let householdGeneration = 0;
 
 export function setSyncMemberId(id: string | null) {
   currentMemberId = id;
+  if (id) dropOtherMembersPrivateCache(id);
+}
+
+// An expired session leaves localStorage behind. On a shared tablet the next
+// person must not inherit someone else's private lists.
+function dropOtherMembersPrivateCache(memberId: string) {
+  if (typeof localStorage === 'undefined') return;
+  const stale: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key?.includes(':owner:') && !key.endsWith(`:owner:${memberId}`)) stale.push(key);
+  }
+  stale.forEach((key) => localStorage.removeItem(key));
 }
 const listeners: Set<(key: string) => void> = new Set();
 
@@ -164,9 +177,11 @@ const OFFLINE_LS_KEY = 'sync_offline_queue';
 const DATA_OWNER_KEY = 'sync_data_owner';
 
 // Device-level keys that are not household data and must survive a purge.
+// A kid's journal is never uploaded, so this device holds the only copy.
 function isDeviceKey(key: string): boolean {
   return key === OFFLINE_LS_KEY || key === DATA_OWNER_KEY || key === 'theme'
-    || key === 'hermes_voice_output' || key.startsWith('sb-');
+    || key === 'hermes_voice_output' || key.startsWith('sb-')
+    || key.startsWith('familyos_kid_journal_');
 }
 
 /** Removes every cached household value from localStorage, keeping only

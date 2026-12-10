@@ -175,11 +175,48 @@ describe('BentoHermesChatExpanded', () => {
     });
     expect(deps.executeAction).toHaveBeenCalledWith(
       { type: 'addTask', params: { text: 'Take out trash' } }, 'Michael',
-      expect.anything(), 'u1', { allowMoney: true }
+      expect.anything(), 'u1', { allowMoney: true, privateTurn: false }
     );
     expect(h.host.textContent).toContain('Working on it.');
     expect(h.host.textContent).toContain('Saved: Task added');
     expect(h.host.textContent).not.toContain("I've updated the household stream");
+  });
+
+  it('tells the executor when any action in the reply is private', async () => {
+    deps.pipeline.mockResolvedValue({
+      ok: true,
+      data: { text: 'Working on it.', actions: [
+        { type: 'updateMemory', params: { note: 'ring size 6' } },
+        { type: 'addTask', params: { text: 'Buy the ring', private: true } },
+      ] },
+      rawText: '',
+    });
+    await renderEl(h, createElement(BentoHermesChatExpanded));
+    const input = h.host.querySelector('input') as HTMLInputElement;
+    await typeInto(input, 'do both of these');
+    const form = h.host.querySelector('form') as HTMLFormElement;
+    const { act } = await import('react');
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(deps.executeAction.mock.calls.map((call) => call[4].privateTurn)).toEqual([true, true]);
+  });
+
+  it('treats the reply as private when the person asked, even if the AI forgot to mark it', async () => {
+    deps.pipeline.mockResolvedValue({
+      ok: true,
+      data: { text: 'Working on it.', actions: [{ type: 'addTask', params: { text: 'Buy the ring' } }] },
+      rawText: '',
+    });
+    await renderEl(h, createElement(BentoHermesChatExpanded));
+    const input = h.host.querySelector('input') as HTMLInputElement;
+    await typeInto(input, 'keep this private: buy the ring');
+    const form = h.host.querySelector('form') as HTMLFormElement;
+    const { act } = await import('react');
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(deps.executeAction.mock.calls[0][4].privateTurn).toBe(true);
   });
 
   it('denies admin actions for non-admin roles', async () => {

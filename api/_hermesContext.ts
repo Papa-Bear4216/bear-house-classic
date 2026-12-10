@@ -1,7 +1,7 @@
 import { dbGet, dbGetHouseholdMembersByHouseholdId, dbGetHouseholdMemory } from './_db.js';
 import { filterVisibleFamilyItems } from './_hermesPrivacy.js';
 import { HERMES_SYSTEM_PROMPT } from './_aiModels.js';
-import { HERMES_TOOLS, type ToolDefinition } from './_hermesTools.js';
+import { HERMES_TOOLS, NON_ADMIN_ALLOWED_TOOLS, type ToolDefinition } from './_hermesTools.js';
 import { APP_MAP_DIGEST, MOUNTED_SURFACES } from './_appMap.js';
 import { HERMES_SNAPSHOT_KEYS } from './_familyKeys.js';
 import { formatLiveHouseholdData } from '../src/lib/hermesLiveData.js';
@@ -136,7 +136,8 @@ export async function buildHermesContext(input: HermesContextInput): Promise<Her
     'Only mention tasks, shopping items, meals, routines, bills, appointments, and activities that appear in the live data. If it is not listed, say you do not see it. Never invent chores or items.',
     'When you call a tool, also write the answer to the user\'s question in your text. Do not answer with a tool call alone.',
     'Do not say a record was saved, added, updated, or completed. The app checks each write and appends a verified summary of what saved and what failed.',
-    'A list of several items goes in one saveHouseholdBatch call so none are dropped. To fill recipes and shop them, call planMeals with ingredients and shop:true.',
+    'When the user asks to keep something private, call addTask, addShopping, addAppointment, addPromise, or logEmotion once per item with private true, plus shareWith if they name one person who may also see it. Never put private content in saveHouseholdBatch, genericAction, or updateMemory. If those five tools cannot hold it, say so and save nothing.',
+    'A list of several items goes in one saveHouseholdBatch call so none are dropped, unless the user asked to keep them private. To fill recipes and shop them, call planMeals with ingredients and shop:true.',
     'Copy every date the user states into a dueDate or date field as YYYY-MM-DD, using Today in America/Chicago for "tomorrow" and weekdays.',
     'To change a bill or appointment after it is saved, call updateBill or updateAppointment. Do not add a second copy.',
     'If a task, shopping item, or activity is already listed, the app updates or skips it instead of duplicating it.',
@@ -165,11 +166,3 @@ export async function buildHermesContext(input: HermesContextInput): Promise<Her
     memoryCount: memories.length,
   };
 }
-
-const NON_ADMIN_ALLOWED_TOOLS = new Set([
-  'addTask', 'completeTask', 'uncompleteTask', 'deleteTask', 'updateTask',
-  'addShopping', 'completeShoppingItem', 'updateShopping',
-  'addAppointment', 'updateAppointment', 'addPromise',
-  'completePromise', 'logEmotion', 'genericAction', 'setMealPlan', 'markMealCooked',
-  'planMeals', 'addMealsToShopping', 'saveHouseholdBatch', 'queryHousehold',
-]);

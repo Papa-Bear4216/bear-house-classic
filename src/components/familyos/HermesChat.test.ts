@@ -153,9 +153,34 @@ describe('HermesChat', () => {
     await sendMessage('add a task');
     expect(deps.executeAction).toHaveBeenCalledWith(
       { type: 'addTask', params: { text: 'Take out trash' } }, 'Michael',
-      expect.anything(), 'u1', { allowMoney: true }
+      expect.anything(), 'u1', { allowMoney: true, privateTurn: false }
     );
     expect(h.host.textContent).toContain('📋 Task added');
+  });
+
+  it('tells the executor when any action in the reply is private', async () => {
+    deps.request.mockResolvedValue(Response.json({
+      text: 'Working on it.',
+      actions: [
+        { type: 'updateMemory', params: { note: 'ring size 6' } },
+        { type: 'addTask', params: { text: 'Buy the ring', private: true } },
+      ],
+    }));
+    deps.executeAction.mockResolvedValue({ result: 'ok', ok: true });
+    await openChat();
+    await sendMessage('do both of these');
+    expect(deps.executeAction.mock.calls.map((call) => call[4].privateTurn)).toEqual([true, true]);
+  });
+
+  it('treats the reply as private when the person asked, even if the AI forgot to mark it', async () => {
+    deps.request.mockResolvedValue(Response.json({
+      text: 'Working on it.',
+      actions: [{ type: 'addTask', params: { text: 'Buy the ring' } }],
+    }));
+    deps.executeAction.mockResolvedValue({ result: 'ok', ok: true });
+    await openChat();
+    await sendMessage('keep this private: buy the ring');
+    expect(deps.executeAction.mock.calls[0][4].privateTurn).toBe(true);
   });
 
   it('denies admin-only actions for child roles', async () => {

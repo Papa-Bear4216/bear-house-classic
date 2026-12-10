@@ -12,6 +12,7 @@ import { formatLiveHouseholdData } from '@/lib/hermesLiveData';
 import { loadRoutines } from '@/lib/routines';
 import { inferDateFromText, parseHouseholdDate, upcomingWeekdays } from '@/lib/householdDates';
 import { isDayName, isMealType, planMealShopping } from '@/lib/mealShopping';
+import { PRIVATE_TOOLS, addPrivate } from '@/lib/hermesPrivate';
 
 /** Noon in America/Chicago on the calendar day the model named. */
 export function toDueTimestamp(value: unknown, now = Date.now()): number | null {
@@ -33,16 +34,41 @@ export type ActionType = 'addTask'|'completeTask'|'uncompleteTask'|'deleteTask'|
 export interface ActionParams extends Record<string, any> {}
 export interface Action { type: ActionType; params: ActionParams }
 export interface ActionResult { result: string; ok: boolean; kind?: 'write' | 'read' | 'report' }
+async function savePrivately(type: string, params: Action['params']): Promise<ActionResult> {
+  if (!PRIVATE_TOOLS.has(type)) {
+    return { result: 'Only new tasks, shopping items, appointments, promises and moods can be private. Nothing was saved.', ok: false };
+  }
+  const saved = await addPrivate(type, params);
+  if (!saved.ok) {
+    // 'report' keeps the reply from adding "Nothing was saved" when we don't know.
+    return { result: saved.error ?? 'Could not save that privately.', ok: false, ...(saved.uncertain ? { kind: 'report' as const } : {}) };
+  }
+  const label = String(params.text || params.title || params.name || params.emotion || 'that');
+  const who = saved.sharedWith ? `you and ${saved.sharedWith}` : 'you';
+  // 'report': the sentence already says what happened, so no "Saved:" prefix.
+  return { result: `Saved "${label}" privately. Only ${who} can see it.`, ok: true, kind: 'report' };
+}
+
+// What may still run in a reply that also has something private. Everything
+// else could copy the private words somewhere the family can read.
+const SAFE_WITH_PRIVATE = new Set(['queryHousehold', 'controlDevice', 'discoverSmartHome']);
+
 export async function executeAction(
   action: Action,
   defaultPerson: string,
   householdMembers: { id: string; name: string; role: string }[],
   currentMemberId?: string,
-  options?: { allowMoney?: boolean },
+  options?: { allowMoney?: boolean; privateTurn?: boolean },
 ): Promise<ActionResult> {
   const allowMoney = options?.allowMoney !== false;
   try {
     const p = action.params;
+
+    // Must come before anything below reads or writes the shared lists.
+    if (p.private || p.shareWith) return await savePrivately(action.type, p);
+    if (options?.privateTurn && !SAFE_WITH_PRIVATE.has(action.type)) {
+      return { result: 'Held back so your private details stay private. If the family can see this one, ask for it in a separate message.', ok: false };
+    }
 
     // ── Tasks ──────────────────────────────────────────────────────────────
     if (action.type === 'addTask') {

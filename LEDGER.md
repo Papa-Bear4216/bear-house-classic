@@ -51,4 +51,24 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Updated `supabase/tests/hermes_phase1_rls.sql` and `api/_hermesPhase1.test.ts` to verify null, non-object, missing-id, and blank-id rejections on new keys plus `authenticated` privilege denial in PGlite.
 - Fixed SonarCloud `typescript:S2871` in `src/lib/syncMerge.ts` (`canonical` now sorts object keys with `a.localeCompare(b)`).
 
+## 2026-12-10 — Claude Code — Hermes server executor foundation
+**Metrics:** claude-sonnet-5-5 · tokens `not metered` · wall time `not metered` · 17 files
+- Added `hermes_chat_runs` and `hermes_run_steps` (`20261210190000_hermes_chat_runs.sql`, **not applied to any live database**), a run status service, and a server executor for addTask, addShopping, addAppointment, addPromise and logEmotion. Nothing calls the executor yet. The non-admin tool list now has one definition.
+- Changed from the orchestrator handoff: promises and moods use the keys the app reads (`family_promises`, `emotion_logs`), and items go on the shared list with no row owner, because a row owner would hide the whole list from everyone else.
+- The pickups approval path only understands email pickups, so chat records are left out of the pickups card and approving a chat proposal returns 409. Chat approvals still have to be built.
+- Independent review (Claude subagent) found no cross-household or cross-member access. Fixed: key reuse with different input, writes to inactive runs, garage-cover toggle without approval, mood field names, chat rows on the pickups card.
+- Open before wiring into chat: a step left `executing` has no recovery; server items append while screens expect newest first; no near-duplicate merge. The browser executor still saves moods under field names the screen does not read. Node 22: 1718 tests pass; 4 that failed before this work still fail (subscription-bridge, DeviceWarranty, two FinanceHub).
 
+## 2026-12-10 — Claude Code — Private Hermes items
+**Metrics:** claude-sonnet-5-5 · tokens `not metered` · wall time `not metered` · 18 files
+- Adults can tell Hermes to keep a new task, shopping item, appointment, promise or mood private, or private plus one named household member. Each holder gets a copy in their own `<list>:owner:<memberId>` row through the new `/api/hermes-private` route. The owner-only RLS rule (`20261208140000`) was confirmed applied on the linked database, so no migration is needed. No per-item flag on shared lists: others could read the row, and their next save would delete the item.
+- Children cannot create private items (`PRIVATE_ITEM_ROLES`). A "Private to you" list in both chat views shows them.
+- A reply with anything private, or a user message that asks for privacy, holds back every other write (memory, batch save, other adds, notifications). The message check is a narrow phrase list, so an unusual wording that the model also fails to mark would still save to the shared list.
+- Independent review (Claude subagent) found no direct leak and no way to reach another member's item. Fixed from it and from the advisor: shared writes in a private reply, a failed re-read blanking the cached list, "Nothing was saved" after a timeout, another member's cached private lists surviving an expired session.
+- Open: Hermes cannot read private lists back or edit them. The not-yet-connected server executor refuses private requests and needs the same hold-back rule before it is wired in. Node 22: 1793 tests pass; the same 4 older tests still fail.
+
+## 2026-12-10 — Claude Code — Kid journal survives sign-out
+**Metrics:** claude-sonnet-5-5 · tokens `not metered` · wall time `not metered` · 2 files
+- Sign-out and household switches deleted `familyos_kid_journal_*`. The journal is never uploaded, so that erased the only copy. It is now kept.
+- Hermes private items stay adults-only. Child accounts only get Kids World, whose Hermes calls send no tools, so a child cannot save anything through Hermes. If that changes, COPPA (16 CFR 312.6(a)(3)) requires a way for a parent to review and delete what an under-13 saved on the server, and `public/privacy.html` section 9 already promises it.
+- Open: `removeMember` in `api/setup.ts` does not delete the member's `<list>:owner:<memberId>` rows. `family_data.owner_member_id` is set to null, so the rows stay in the database where no member can read them.

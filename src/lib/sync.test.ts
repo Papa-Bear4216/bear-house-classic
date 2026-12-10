@@ -82,6 +82,23 @@ describe('realtime cleanup', () => {
   });
 });
 
+describe('private lists on a shared device', () => {
+  it("drops another member's private lists when someone else signs in", () => {
+    store.set('household_tasks:owner:member-a', '[]');
+    store.set('emotion_logs:owner:member-b', '[]');
+    store.set('household_tasks', '[]');
+
+    setSyncMemberId('member-b');
+
+    expect(store.has('household_tasks:owner:member-a')).toBe(false);
+    expect(store.has('emotion_logs:owner:member-b')).toBe(true);
+    expect(store.has('household_tasks')).toBe(true);
+    setSyncMemberId(null);
+    store.delete('emotion_logs:owner:member-b');
+    store.delete('household_tasks');
+  });
+});
+
 describe('pushToCloud write serialization', () => {
   beforeEach(async () => {
     await pullFromCloud('household-1');
@@ -523,6 +540,21 @@ describe('household data cache isolation', () => {
     await pullFromCloud('household-B');
     expect(store.get('theme')).toBe('dark');
     expect(store.get('sb-abc-auth-token')).toBe('session');
+  });
+
+  it("keeps a child's device-only journal through sign-out and a household switch", async () => {
+    const journal = '[{"id":"e1","body":"my secret"}]';
+    await pullFromCloud('household-A');
+    store.set('familyos_kid_journal_kid-1', journal);
+    store.set('familyos_kid_rooms', '{}');
+
+    clearLocalHouseholdCache();
+    expect(store.get('familyos_kid_journal_kid-1')).toBe(journal);
+    expect(store.has('familyos_kid_rooms')).toBe(false);
+
+    await pullFromCloud('household-A');
+    await pullFromCloud('household-B');
+    expect(store.get('familyos_kid_journal_kid-1')).toBe(journal);
   });
 
   it('clears the cache and owner marker on sign-out', async () => {

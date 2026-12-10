@@ -18,6 +18,20 @@ export interface ToolDefinition {
   };
 }
 
+// Only on tools whose items can be saved to one person's locked list
+// (api/hermes-private.ts).
+const PRIVACY_PROPS = {
+  private: {
+    type: 'boolean',
+    description: 'Set true ONLY when the user asks to keep this private, secret, or just for them. Never also save the same content with saveHouseholdBatch, genericAction, or updateMemory.',
+  },
+  shareWith: {
+    type: 'string',
+    maxLength: 100,
+    description: 'Name of ONE household member who may also see this private item. Use only with private: true, when the user asks to show it to that person.',
+  },
+};
+
 export const HERMES_TOOLS: ToolDefinition[] = [
   {
     name: 'addTask',
@@ -25,6 +39,7 @@ export const HERMES_TOOLS: ToolDefinition[] = [
     input_schema: {
       type: 'object',
       properties: {
+        ...PRIVACY_PROPS,
         text: { type: 'string', maxLength: 1000, description: 'The task title or description' },
         person: { type: 'string', description: 'Household member assigned to this task' },
         priority: {
@@ -87,6 +102,7 @@ export const HERMES_TOOLS: ToolDefinition[] = [
     input_schema: {
       type: 'object',
       properties: {
+        ...PRIVACY_PROPS,
         name: { type: 'string', maxLength: 200, description: 'Name of the item to purchase' },
         quantity: { type: 'string', description: 'Quantity with optional unit, e.g. "2" or "1 gallon"' },
         category: {
@@ -142,6 +158,7 @@ export const HERMES_TOOLS: ToolDefinition[] = [
     input_schema: {
       type: 'object',
       properties: {
+        ...PRIVACY_PROPS,
         person: { type: 'string', description: 'Family member the appointment is for' },
         title: { type: 'string', description: 'Title or purpose of the appointment' },
         type: { type: 'string', description: 'Appointment type, e.g. Dentist, Vet, Meeting' },
@@ -159,6 +176,7 @@ export const HERMES_TOOLS: ToolDefinition[] = [
     input_schema: {
       type: 'object',
       properties: {
+        ...PRIVACY_PROPS,
         person: { type: 'string', description: 'Person the promise was made to' },
         text: { type: 'string', description: 'The promise description' },
         dueDate: { type: 'string', description: 'Optional due date in YYYY-MM-DD format' },
@@ -184,6 +202,7 @@ export const HERMES_TOOLS: ToolDefinition[] = [
     input_schema: {
       type: 'object',
       properties: {
+        ...PRIVACY_PROPS,
         person: { type: 'string', description: 'Family member who shared their feeling' },
         emotion: { type: 'string', description: 'The feeling word, e.g. happy, overwhelmed, tired' },
         intensity: { type: 'number', minimum: 1, maximum: 5, description: 'Intensity 1 to 5' },
@@ -324,7 +343,7 @@ export const HERMES_TOOLS: ToolDefinition[] = [
   },
   {
     name: 'saveHouseholdBatch',
-    description: 'Save every item from a brain dump in one write. Use this whenever the user lists more than one task, shopping item, bill, appointment, or activity. Each entry is saved, updated, or skipped when it duplicates something already listed. Do not claim they were saved.',
+    description: 'Save every item from a brain dump in one write. Use this whenever the user lists more than one task, shopping item, bill, appointment, or activity. Each entry is saved, updated, or skipped when it duplicates something already listed. Do not claim they were saved. Never use this for anything the user asked to keep private; use the single add tools with private true.',
     input_schema: {
       type: 'object',
       properties: {
@@ -585,6 +604,33 @@ export const HERMES_TOOLS: ToolDefinition[] = [
 export const REQUIRED_TOOL_FIELDS = new Map<string, string[]>(
   HERMES_TOOLS.map((t) => [t.name, t.input_schema.required ?? []])
 );
+
+/**
+ * Single canonical allowlist of tools a non-admin (or child) caller may use.
+ * Imported by chat.ts and _hermesContext.ts — do not duplicate this list.
+ */
+export const NON_ADMIN_ALLOWED_TOOLS = new Set([
+  'addTask',
+  'completeTask',
+  'uncompleteTask',
+  'deleteTask',
+  'updateTask',
+  'addShopping',
+  'completeShoppingItem',
+  'updateShopping',
+  'addAppointment',
+  'updateAppointment',
+  'addPromise',
+  'completePromise',
+  'logEmotion',
+  'genericAction',
+  'setMealPlan',
+  'markMealCooked',
+  'planMeals',
+  'addMealsToShopping',
+  'saveHouseholdBatch',
+  'queryHousehold',
+]);
 
 export const ONE_OF_TOOL_FIELDS: Record<string, string[]> = {
   completeTask: ['match', 'id'],

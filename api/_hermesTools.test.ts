@@ -1,9 +1,40 @@
 import { describe, it, expect } from 'vitest';
-import { HERMES_TOOLS, ONE_OF_TOOL_FIELDS, isValidCall, sanitizeToolParams } from './_hermesTools';
+import { HERMES_TOOLS, NON_ADMIN_ALLOWED_TOOLS, ONE_OF_TOOL_FIELDS, isValidCall, sanitizeToolParams } from './_hermesTools';
 
 describe('HERMES_TOOLS catalog', () => {
   it('contains all 30 expected Hermes tools', () => {
     expect(HERMES_TOOLS.length).toBe(30);
+  });
+
+  it('exposes the single canonical non-admin allowlist (20 tools)', () => {
+    expect([...NON_ADMIN_ALLOWED_TOOLS].sort()).toEqual([
+      'addAppointment',
+      'addMealsToShopping',
+      'addPromise',
+      'addShopping',
+      'addTask',
+      'completePromise',
+      'completeShoppingItem',
+      'completeTask',
+      'genericAction',
+      'logEmotion',
+      'markMealCooked',
+      'planMeals',
+      'queryHousehold',
+      'saveHouseholdBatch',
+      'setMealPlan',
+      'uncompleteTask',
+      'updateAppointment',
+      'updateShopping',
+      'updateTask',
+      'deleteTask',
+    ].filter((v, i, a) => a.indexOf(v) === i).sort());
+    expect(NON_ADMIN_ALLOWED_TOOLS.size).toBe(20);
+    // Every allowlisted name must be a real tool in the catalog.
+    const names = new Set(HERMES_TOOLS.map((t) => t.name));
+    for (const name of NON_ADMIN_ALLOWED_TOOLS) {
+      expect(names.has(name)).toBe(true);
+    }
   });
 
   it('ensures all tool names follow Anthropic naming rules', () => {
@@ -383,3 +414,25 @@ describe('HERMES_TOOLS catalog', () => {
   });
 });
 
+describe('private item fields', () => {
+  const allowed = new Set(HERMES_TOOLS.map((tool) => tool.name));
+
+  it.each([
+    ['addTask', { text: 'X' }],
+    ['addShopping', { name: 'X' }],
+    ['addAppointment', { person: 'Alex', title: 'X' }],
+    ['addPromise', { person: 'Alex', text: 'X' }],
+    ['logEmotion', { person: 'Alex', emotion: 'X' }],
+  ])('lets %s be marked private and shown to one person', (name, input) => {
+    expect(isValidCall(name, { ...input, private: true, shareWith: 'Sam' }, allowed)).toBe(true);
+  });
+
+  it('still rejects a wrong type and forged owner fields', () => {
+    expect(isValidCall('addTask', { text: 'X', private: 'yes' }, allowed)).toBe(false);
+    expect(isValidCall('addTask', { text: 'X', private: true, ownerMemberId: 'm-other' }, allowed)).toBe(false);
+  });
+
+  it('does not offer privacy on tools that cannot honor it', () => {
+    expect(isValidCall('saveHouseholdBatch', { tasks: [{ text: 'X' }], private: true }, allowed)).toBe(false);
+  });
+});

@@ -2,6 +2,8 @@ import { parseHermesReply } from '@/lib/hermesReply';
 import { hermesModelIdForTier, type HermesModelTier } from '@/lib/hermesModels';
 import { buildSystemPrompt, extractClientSnapshot } from '@/lib/hermesPrompt';
 import { executeAction, type Action, type ActionType } from '@/lib/hermesActionExecutor';
+import HermesPrivateCard from './HermesPrivateCard';
+import { hasPrivateRequest } from '@/lib/hermesPrivate';
 import { collectKnownLabels } from '@/lib/hermesKnownLabels';
 import { composeHermesReply } from '@/lib/hermesTruth';
 import { useOptionalBentoGrid } from '@/components/bento/BentoGridContext';
@@ -345,7 +347,7 @@ const HermesChat: React.FC = () => {
           continue;
         }
       }
-      const { result, ok, kind } = await executeAction(action, defaultPerson, householdMembers, currentUser?.id, { allowMoney: isAdult });
+      const { result, ok, kind } = await executeAction(action, defaultPerson, householdMembers, currentUser?.id, { allowMoney: isAdult, privateTurn: hasPrivateRequest(response.actions, msg) });
       executed.push({ ...action, result, ok, kind });
       // Update memory counter if memory was updated
       if (action.type === 'updateMemory') {
@@ -589,6 +591,7 @@ const HermesChat: React.FC = () => {
 
           {/* Messages */}
           <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-3.5">
+            <HermesPrivateCard memberId={currentUser?.id} />
             {messages.length === 0 && (
               <div className="text-center py-6">
                 <div className="w-12 h-12 mx-auto mb-2 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center">
