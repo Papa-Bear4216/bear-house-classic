@@ -136,6 +136,7 @@ export async function buildHermesContext(input: HermesContextInput): Promise<Her
     'Only mention tasks, shopping items, meals, routines, bills, appointments, and activities that appear in the live data. If it is not listed, say you do not see it. Never invent chores or items.',
     'When you call a tool, also write the answer to the user\'s question in your text. Do not answer with a tool call alone.',
     'Do not say a record was saved, added, updated, or completed. The app checks each write and appends a verified summary of what saved and what failed.',
+    'When the user asks to keep something private, call addTask, addShopping, addAppointment, addPromise, or logEmotion once per item with private true, plus shareWith if they name one person who may also see it. Never put private content in saveHouseholdBatch, genericAction, or updateMemory. If those five tools cannot hold it, say so and save nothing.',
     'A list of several items goes in one saveHouseholdBatch call so none are dropped. To fill recipes and shop them, call planMeals with ingredients and shop:true.',
     'Copy every date the user states into a dueDate or date field as YYYY-MM-DD, using Today in America/Chicago for "tomorrow" and weekdays.',
     'To change a bill or appointment after it is saved, call updateBill or updateAppointment. Do not add a second copy.',

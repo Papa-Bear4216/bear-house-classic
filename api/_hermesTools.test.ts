@@ -414,3 +414,25 @@ describe('HERMES_TOOLS catalog', () => {
   });
 });
 
+describe('private item fields', () => {
+  const allowed = new Set(HERMES_TOOLS.map((tool) => tool.name));
+
+  it.each([
+    ['addTask', { text: 'X' }],
+    ['addShopping', { name: 'X' }],
+    ['addAppointment', { person: 'Alex', title: 'X' }],
+    ['addPromise', { person: 'Alex', text: 'X' }],
+    ['logEmotion', { person: 'Alex', emotion: 'X' }],
+  ])('lets %s be marked private and shown to one person', (name, input) => {
+    expect(isValidCall(name, { ...input, private: true, shareWith: 'Sam' }, allowed)).toBe(true);
+  });
+
+  it('still rejects a wrong type and forged owner fields', () => {
+    expect(isValidCall('addTask', { text: 'X', private: 'yes' }, allowed)).toBe(false);
+    expect(isValidCall('addTask', { text: 'X', private: true, ownerMemberId: 'm-other' }, allowed)).toBe(false);
+  });
+
+  it('does not offer privacy on tools that cannot honor it', () => {
+    expect(isValidCall('saveHouseholdBatch', { tasks: [{ text: 'X' }], private: true }, allowed)).toBe(false);
+  });
+});

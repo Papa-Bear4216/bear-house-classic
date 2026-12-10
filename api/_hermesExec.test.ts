@@ -444,3 +444,14 @@ describe('executeChatTool failures', () => {
     expect(deps.upsertItem).not.toHaveBeenCalled();
   });
 });
+
+describe('executeChatTool private requests', () => {
+  it.each([[{ private: true }], [{ shareWith: 'Sam' }]])(
+    'refuses %o instead of saving it to the shared list',
+    async (privacy) => {
+      expect(await run('addTask', { text: 'Buy the ring', ...privacy })).toMatchObject({ ok: false, errorCode: 'private_not_supported_yet' });
+      expect(deps.insertStep).not.toHaveBeenCalled();
+      expect(deps.upsertItem).not.toHaveBeenCalled();
+    },
+  );
+});

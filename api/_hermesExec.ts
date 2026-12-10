@@ -104,7 +104,7 @@ const PROPOSAL_TOOLS = new Set([...ADMIN_TOOLS, 'deleteTask']);
 const DEVICE_TOOLS = new Set(['controlDevice', 'discoverSmartHome']);
 
 // Must match the keys the app reads (KEYS in src/lib/familyos.ts).
-const KEY_BY_TOOL: Record<string, string> = {
+export const KEY_BY_TOOL: Record<string, string> = {
   addTask: 'household_tasks',
   addShopping: 'familyos_shopping',
   addAppointment: 'familyos_appointments',
@@ -195,7 +195,7 @@ function replayStep(
 }
 
 /** Build the item in the same shape the browser executor saves. */
-function makeItem(
+export function makeItem(
   caller: HermesCallerContext,
   name: string,
   input: Record<string, unknown>,
@@ -288,6 +288,9 @@ export async function executeChatTool(
     return fail('invalid_tool_call');
   }
   const input = sanitizeToolParams(request.name, request.input);
+  // This path writes to the shared lists. Private items go through
+  // api/hermes-private.ts until this executor learns the same rule.
+  if (input.private || input.shareWith) return fail('private_not_supported_yet');
   const auth = authorizeChatTool(caller, request.name, input);
   if (!auth.allowed) return fail(auth.reason ?? 'not_authorized');
 
