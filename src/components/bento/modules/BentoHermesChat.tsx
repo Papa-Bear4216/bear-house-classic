@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Bot, Send, Trash2, Zap, Loader2, Sparkles, AlertCircle } from 'lucide-react';
 import { useAppContext } from '@/contexts/AppContext';
+import HermesPrivateCard from '@/components/familyos/HermesPrivateCard';
 import { getAccessToken } from '@/lib/householdAuth';
 import { apiUrl } from '@/lib/api';
 import { executeAction, type Action } from '@/lib/hermesActionExecutor';
@@ -245,6 +246,7 @@ export const BentoHermesChatExpanded: React.FC = () => {
 
       {/* Messages Scroll Area */}
       <div className="flex-1 overflow-y-auto space-y-3.5 pr-2 scrollbar-thin">
+        <HermesPrivateCard memberId={currentUser?.id} />
         {messages.map((m, i) => (
           <div
             key={i}

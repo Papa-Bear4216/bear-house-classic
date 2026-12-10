@@ -12,6 +12,7 @@ import { formatLiveHouseholdData } from '@/lib/hermesLiveData';
 import { loadRoutines } from '@/lib/routines';
 import { inferDateFromText, parseHouseholdDate, upcomingWeekdays } from '@/lib/householdDates';
 import { isDayName, isMealType, planMealShopping } from '@/lib/mealShopping';
+import { PRIVATE_TOOLS, addPrivate } from '@/lib/hermesPrivate';
 
 /** Noon in America/Chicago on the calendar day the model named. */
 export function toDueTimestamp(value: unknown, now = Date.now()): number | null {
@@ -33,6 +34,17 @@ export type ActionType = 'addTask'|'completeTask'|'uncompleteTask'|'deleteTask'|
 export interface ActionParams extends Record<string, any> {}
 export interface Action { type: ActionType; params: ActionParams }
 export interface ActionResult { result: string; ok: boolean; kind?: 'write' | 'read' | 'report' }
+async function savePrivately(type: string, params: Action['params']): Promise<ActionResult> {
+  if (!PRIVATE_TOOLS.has(type)) {
+    return { result: 'Only new tasks, shopping items, appointments, promises and moods can be private. Nothing was saved.', ok: false };
+  }
+  const saved = await addPrivate(type, params);
+  if (!saved.ok) return { result: saved.error ?? 'Could not save that privately.', ok: false };
+  const label = String(params.text || params.title || params.name || params.emotion || 'that');
+  const who = saved.sharedWith ? `you and ${saved.sharedWith}` : 'you';
+  return { result: `Saved "${label}" privately. Only ${who} can see it.`, ok: true };
+}
+
 export async function executeAction(
   action: Action,
   defaultPerson: string,
@@ -43,6 +55,9 @@ export async function executeAction(
   const allowMoney = options?.allowMoney !== false;
   try {
     const p = action.params;
+
+    // Must come before anything below reads or writes the shared lists.
+    if (p.private || p.shareWith) return await savePrivately(action.type, p);
 
     // ── Tasks ──────────────────────────────────────────────────────────────
     if (action.type === 'addTask') {

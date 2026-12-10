@@ -371,3 +371,65 @@ describe('executeAction', () => {
       .resolves.toEqual({ ok: false, result: 'Unknown action: bogus' });
   });
 });
+
+describe('executeAction private items', () => {
+  const fetchMock = vi.fn<typeof fetch>();
+  const storage = new Map<string, string>();
+  const run = (type: Action['type'], params: Action['params']) => executeAction({ type, params }, 'Robin', [], 'member-1');
+  const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+  beforeEach(() => {
+    storage.clear();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+    });
+    fetchMock.mockReset();
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('saves through the private route and never touches the shared list', async () => {
+    fetchMock.mockResolvedValue(reply({ ok: true, sharedWith: null, lists: { 'household_tasks:owner:member-1': [{ id: 'p1', text: 'Buy the ring' }] } }));
+
+    await expect(run('addTask', { text: 'Buy the ring', private: true })).resolves.toMatchObject({
+      ok: true,
+      result: 'Saved "Buy the ring" privately. Only you can see it.',
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(apiUrl('/api/hermes-private'), expect.objectContaining({ method: 'POST' }));
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]!.body))).toEqual({ op: 'add', tool: 'addTask', params: { text: 'Buy the ring', private: true } });
+    expect(storage.has(KEYS.tasks)).toBe(false);
+    expect(loadJSON('household_tasks:owner:member-1', [])).toHaveLength(1);
+  });
+
+  it('names the other person who can see it', async () => {
+    fetchMock.mockResolvedValue(reply({ ok: true, sharedWith: 'Sam Rivera', lists: {} }));
+    await expect(run('addShopping', { name: 'Candles', shareWith: 'Sam' })).resolves.toMatchObject({
+      result: 'Saved "Candles" privately. Only you and Sam Rivera can see it.',
+    });
+    expect(storage.has('familyos_shopping')).toBe(false);
+  });
+
+  it('reports a failed private save and still writes nothing shared', async () => {
+    fetchMock.mockResolvedValue(reply({ error: 'Only adults can keep items private right now. Nothing was saved.' }, 403));
+    await expect(run('addTask', { text: 'X', private: true })).resolves.toEqual({
+      ok: false,
+      result: 'Only adults can keep items private right now. Nothing was saved.',
+    });
+    expect(storage.size).toBe(0);
+  });
+
+  it('reports a network failure without saving anywhere', async () => {
+    fetchMock.mockRejectedValue(new Error('offline'));
+    await expect(run('addTask', { text: 'X', private: true })).resolves.toMatchObject({ ok: false });
+    expect(storage.size).toBe(0);
+  });
+
+  it('refuses a private request on an action that cannot be private', async () => {
+    await expect(run('saveHouseholdBatch', { tasks: [{ text: 'X' }], private: true })).resolves.toMatchObject({ ok: false });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(storage.size).toBe(0);
+  });
+});
