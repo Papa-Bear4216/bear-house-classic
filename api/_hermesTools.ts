@@ -586,6 +586,33 @@ export const REQUIRED_TOOL_FIELDS = new Map<string, string[]>(
   HERMES_TOOLS.map((t) => [t.name, t.input_schema.required ?? []])
 );
 
+/**
+ * Single canonical allowlist of tools a non-admin (or child) caller may use.
+ * Imported by chat.ts and _hermesContext.ts — do not duplicate this list.
+ */
+export const NON_ADMIN_ALLOWED_TOOLS = new Set([
+  'addTask',
+  'completeTask',
+  'uncompleteTask',
+  'deleteTask',
+  'updateTask',
+  'addShopping',
+  'completeShoppingItem',
+  'updateShopping',
+  'addAppointment',
+  'updateAppointment',
+  'addPromise',
+  'completePromise',
+  'logEmotion',
+  'genericAction',
+  'setMealPlan',
+  'markMealCooked',
+  'planMeals',
+  'addMealsToShopping',
+  'saveHouseholdBatch',
+  'queryHousehold',
+]);
+
 export const ONE_OF_TOOL_FIELDS: Record<string, string[]> = {
   completeTask: ['match', 'id'],
   uncompleteTask: ['match', 'id'],

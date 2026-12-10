@@ -1,7 +1,7 @@
 import { dbGet, dbGetHouseholdMembersByHouseholdId, dbGetHouseholdMemory } from './_db.js';
 import { filterVisibleFamilyItems } from './_hermesPrivacy.js';
 import { HERMES_SYSTEM_PROMPT } from './_aiModels.js';
-import { HERMES_TOOLS, type ToolDefinition } from './_hermesTools.js';
+import { HERMES_TOOLS, NON_ADMIN_ALLOWED_TOOLS, type ToolDefinition } from './_hermesTools.js';
 import { APP_MAP_DIGEST, MOUNTED_SURFACES } from './_appMap.js';
 import { HERMES_SNAPSHOT_KEYS } from './_familyKeys.js';
 import { formatLiveHouseholdData } from '../src/lib/hermesLiveData.js';
@@ -165,11 +165,3 @@ export async function buildHermesContext(input: HermesContextInput): Promise<Her
     memoryCount: memories.length,
   };
 }
-
-const NON_ADMIN_ALLOWED_TOOLS = new Set([
-  'addTask', 'completeTask', 'uncompleteTask', 'deleteTask', 'updateTask',
-  'addShopping', 'completeShoppingItem', 'updateShopping',
-  'addAppointment', 'updateAppointment', 'addPromise',
-  'completePromise', 'logEmotion', 'genericAction', 'setMealPlan', 'markMealCooked',
-  'planMeals', 'addMealsToShopping', 'saveHouseholdBatch', 'queryHousehold',
-]);

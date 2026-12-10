@@ -11,7 +11,7 @@ import { handleCorsPreflight } from './_cors.js';
 import { GEMINI_MODEL as DEFAULT_GEMINI_MODEL, HERMES_SYSTEM_PROMPT } from './_aiModels.js';
 import { handleStreamingChat } from './_streamChat.js';
 import { guardUnbackedSuccess } from './_claimGuard.js';
-import { HERMES_TOOLS, isValidCall, sanitizeToolParams, type ToolDefinition } from './_hermesTools.js';
+import { HERMES_TOOLS, NON_ADMIN_ALLOWED_TOOLS, isValidCall, sanitizeToolParams, type ToolDefinition } from './_hermesTools.js';
 import { buildHermesContext } from './_hermesContext.js';
 import { resolveHermesModel } from './_hermesRouting.js';
 import { coerceGeminiArgs, geminiThinkingConfig, toGeminiFunctionDeclarations } from './_geminiTools.js';
@@ -55,29 +55,6 @@ const GEMINI_MODEL = DEFAULT_GEMINI_MODEL;
 const PROVIDER_TIMEOUT_MS = 30_000;
 // Three days of meals plus their shopping items needs more than a handful of calls.
 export const MAX_ACTIONS_PER_TURN = 24;
-
-export const NON_ADMIN_ALLOWED_TOOLS = new Set([
-  'addTask',
-  'completeTask',
-  'uncompleteTask',
-  'deleteTask',
-  'updateTask',
-  'addShopping',
-  'completeShoppingItem',
-  'updateShopping',
-  'addAppointment',
-  'updateAppointment',
-  'addPromise',
-  'completePromise',
-  'logEmotion',
-  'genericAction',
-  'setMealPlan',
-  'markMealCooked',
-  'planMeals',
-  'addMealsToShopping',
-  'saveHouseholdBatch',
-  'queryHousehold',
-]);
 
 type ChatMessage = { role: string; content: string };
 
