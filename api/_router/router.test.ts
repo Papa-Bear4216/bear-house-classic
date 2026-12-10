@@ -66,7 +66,7 @@ describe('PR 6: Router lanes, strikes, circuit breaker, budget, and call ledger 
       deps,
     );
     expect(res.status).toBe('ok');
-    expect(res.model).toBe('anthropic/claude-haiku-5.5');
+    expect(res.model).toBe('openai/gpt-5-nano');
     expect(calls).toHaveLength(1);
     expect(calls[0]).not.toHaveProperty('prompt');
     expect(JSON.stringify(calls[0])).not.toContain('SECRET_PROMPT_TEXT');

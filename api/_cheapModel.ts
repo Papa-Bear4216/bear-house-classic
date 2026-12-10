@@ -26,6 +26,10 @@ const GATEWAY_CHAT_URL = 'https://ai-gateway.vercel.sh/v1/chat/completions';
 // Confirmed gateway id: `anthropic/claude-haiku-5.5` (already the default in this file).
 const DEFAULT_CHEAP_MODEL = 'anthropic/claude-haiku-5.5';
 
+// The AI Gateway free tier returns 403 for Claude and Gemini. Calm Reply and
+// Hermes have no other provider, so they use a model the free tier allows.
+export const FREE_TIER_MODEL = 'openai/gpt-5-nano';
+
 export type CheapModelStatus = 'ok' | 'invalid' | 'limit' | 'timeout' | 'empty' | 'error';
 export type CheapTokenSource = 'reported' | 'estimated';
 export type CheapEffort = 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';

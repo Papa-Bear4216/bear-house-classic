@@ -7,6 +7,7 @@ const mockDbHitIpRateLimit = vi.fn();
 const mockResolveHouseholdId = vi.fn();
 
 vi.mock('./_cheapModel.js', () => ({
+  FREE_TIER_MODEL: 'openai/gpt-5-nano',
   tryCheapModelDetailed: (...args: unknown[]) => mockTryCheapModelDetailed(...args),
 }));
 

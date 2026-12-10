@@ -1,4 +1,4 @@
-import type { CheapEffort } from '../_cheapModel.js';
+import { FREE_TIER_MODEL, type CheapEffort } from '../_cheapModel.js';
 
 export type RouterLane = 'micro' | 'standard' | 'careful' | 'deep_risky';
 
@@ -10,15 +10,15 @@ export interface RouteStep {
 export const LANE_CHAINS: Record<RouterLane, readonly RouteStep[]> = {
   micro: [],
   standard: [
-    { model: 'anthropic/claude-haiku-5.5', effort: 'low' },
-    { model: 'anthropic/claude-haiku-5.5', effort: 'medium' },
+    { model: FREE_TIER_MODEL, effort: 'low' },
+    { model: FREE_TIER_MODEL, effort: 'medium' },
   ],
   careful: [
-    { model: 'anthropic/claude-haiku-5.5', effort: 'medium' },
-    { model: 'anthropic/claude-sonnet-5.5', effort: 'low' },
+    { model: FREE_TIER_MODEL, effort: 'medium' },
+    { model: FREE_TIER_MODEL, effort: 'low' },
   ],
   deep_risky: [
-    { model: 'anthropic/claude-sonnet-5.5', effort: 'medium' },
+    { model: FREE_TIER_MODEL, effort: 'medium' },
   ],
 };
 
