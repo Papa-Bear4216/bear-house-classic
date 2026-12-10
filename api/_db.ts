@@ -216,42 +216,29 @@ export async function dbSet(key: string, householdId: string, value: any, ownerM
   }
 }
 
-/** Read a public IP rate-limit counter without attaching it to a household. */
-export async function dbGetIpRateLimit(
+/**
+ * Atomically count one hit against a public IP rate-limit bucket and return the
+ * counter after the hit. Not attached to a household.
+ */
+export async function dbHitIpRateLimit(
   bucket: string,
   ipHash: string,
-): Promise<{ count: number; windowStart: number } | null> {
+  now: number,
+  windowMs: number,
+): Promise<{ count: number; windowStart: number }> {
   const serviceKey = process.env.SUPABASE_SERVICE_KEY!;
-  const query = `bucket=eq.${encodeURIComponent(bucket)}&ip_hash=eq.${encodeURIComponent(ipHash)}&select=count,window_start`;
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/ip_rate_limits?${query}`, {
-    headers: headers(serviceKey),
-  });
-  if (!res.ok) throw new Error(`dbGetIpRateLimit(${bucket}) failed: ${res.status}`);
-  const rows = await res.json() as Array<{ count: number; window_start: number }>;
-  const row = rows[0];
-  return row ? { count: row.count, windowStart: row.window_start } : null;
-}
-
-export async function dbSetIpRateLimit(
-  bucket: string,
-  ipHash: string,
-  state: { count: number; windowStart: number },
-): Promise<void> {
-  const serviceKey = process.env.SUPABASE_SERVICE_KEY!;
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/ip_rate_limits?on_conflict=bucket,ip_hash`, {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/hit_ip_rate_limit`, {
     method: 'POST',
-    headers: { ...headers(serviceKey), 'Prefer': 'resolution=merge-duplicates' },
-    body: JSON.stringify({
-      bucket,
-      ip_hash: ipHash,
-      count: state.count,
-      window_start: state.windowStart,
-    }),
+    headers: headers(serviceKey),
+    body: JSON.stringify({ p_bucket: bucket, p_ip_hash: ipHash, p_now: now, p_window: windowMs }),
   });
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
-    throw new Error(`dbSetIpRateLimit(${bucket}) failed: ${res.status} ${detail}`);
+    throw new Error(`dbHitIpRateLimit(${bucket}) failed: ${res.status} ${detail}`);
   }
+  const row = (await res.json()) as { count: number; window_start: number } | null;
+  if (!row || typeof row.count !== 'number') throw new Error(`dbHitIpRateLimit(${bucket}) returned no row`);
+  return { count: row.count, windowStart: row.window_start };
 }
 
 /** Prepend one item to an array stored at key (read-modify-write), scoped to one household */

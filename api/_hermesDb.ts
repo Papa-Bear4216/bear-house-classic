@@ -55,14 +55,21 @@ export async function dbUpsertHermesSource(row: {
   blurb?: string | null;
   risk_ceiling?: 'micro' | 'standard' | 'careful' | 'deep_risky';
 }): Promise<HermesSourceRow | null> {
-  const res = await fetch(supabaseRestUrl('hermes_sources'), {
+  const res = await fetch(supabaseRestUrl('rpc/hermes_upsert_source'), {
     method: 'POST',
-    headers: supabaseServiceHeaders({ Prefer: 'resolution=merge-duplicates,return=representation' }),
-    body: JSON.stringify(row),
+    headers: supabaseServiceHeaders(),
+    body: JSON.stringify({
+      p_household_id: row.household_id,
+      p_source_key: row.source_key,
+      p_owner_member_id: row.owner_member_id,
+      p_status: row.status,
+      p_label: row.label ?? null,
+      p_blurb: row.blurb ?? null,
+      p_risk_ceiling: row.risk_ceiling ?? null,
+    }),
   });
   if (!res.ok) throw new Error(`dbUpsertHermesSource failed: ${res.status}`);
-  const rows = (await res.json()) as HermesSourceRow[];
-  return rows[0] ?? null;
+  return (await res.json()) as HermesSourceRow | null;
 }
 
 export async function dbGetHermesSourceCursor(

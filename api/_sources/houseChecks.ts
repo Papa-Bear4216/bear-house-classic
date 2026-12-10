@@ -7,7 +7,7 @@ function pickPrimaryAdminId(ctx: SourcePollContext): string | null {
 }
 
 function normalizeIdPart(text: string): string {
-  return text.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 64);
+  return text.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 64);
 }
 
 export const houseChecksSourcePlugin: SourcePlugin = {

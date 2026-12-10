@@ -109,3 +109,19 @@ describe('PR 6: Privacy egress & masking (A22, P11)', () => {
     expect(maskedText).toContain('[ID_1]');
   });
 });
+
+describe('street address masking', () => {
+  it.each(['123 Main St', '4 N. Oak Ridge Drive', '55555 Martin Luther King Jr Blvd', '9 Elm  Court.'])(
+    'masks %s',
+    (address) => {
+      const { maskedText } = maskForCloud(`Meet at ${address} today`, { members: [] });
+      expect(maskedText).toContain('[ADDRESS_1]');
+    },
+  );
+
+  it('stays fast on a long run of words that never ends in a street suffix', () => {
+    const start = performance.now();
+    maskForCloud(`1 ${'a '.repeat(20_000)}`, { members: [] });
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+});
