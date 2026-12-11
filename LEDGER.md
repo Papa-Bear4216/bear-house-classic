@@ -72,3 +72,9 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Sign-out and household switches deleted `familyos_kid_journal_*`. The journal is never uploaded, so that erased the only copy. It is now kept.
 - Hermes private items stay adults-only. Child accounts only get Kids World, whose Hermes calls send no tools, so a child cannot save anything through Hermes. If that changes, COPPA (16 CFR 312.6(a)(3)) requires a way for a parent to review and delete what an under-13 saved on the server, and `public/privacy.html` section 9 already promises it.
 - Open: `removeMember` in `api/setup.ts` does not delete the member's `<list>:owner:<memberId>` rows. `family_data.owner_member_id` is set to null, so the rows stay in the database where no member can read them.
+
+## 2026-12-11 — Claude Code — Removing a member deletes their own data
+**Metrics:** claude-sonnet-5-5 · tokens `not metered` · wall time `not metered` · 2 files
+- Closes the open item above, which understated it. Removal blanked `family_data.owner_member_id`, and ownerless rows are household-readable: a removed member's SimpleFIN connection, transactions and school grades became visible to everyone.
+- `removeMember` now deletes the member's rows first (and keeps the member if that fails), then sweeps their per-member keys in case a sync saved one in between. A per-member key added later must be added to that sweep list.
+- Open: rows left by removals made before this fix are not cleaned up, and the live database has not been checked for them.
