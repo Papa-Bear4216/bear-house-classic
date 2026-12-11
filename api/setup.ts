@@ -290,7 +290,8 @@ export default async function handler(req: Request): Promise<Response> {
       return j({ error: 'Only superadmin can remove members' }, 403);
     }
 
-    if (caller.id === memberId) {
+    // The database matches ids in any case, so compare them the same way.
+    if (caller.id.toLowerCase() === memberId.toLowerCase()) {
       return j({ error: 'Cannot remove yourself' }, 400);
     }
 
@@ -308,8 +309,10 @@ export default async function handler(req: Request): Promise<Response> {
     // and transactions. Deleting the member only blanks owner_member_id, and
     // a row with no owner is readable by the whole household. If this fails,
     // keep the member so their data stays private and removal can be retried.
+    // Filtered by owner only: the member is confirmed to be in this household,
+    // and a household merge can leave their rows under the old one.
     const dataRes = await fetch(
-      `${SUPABASE_URL}/rest/v1/family_data?household_id=eq.${caller.household_id}&owner_member_id=eq.${memberId}`,
+      `${SUPABASE_URL}/rest/v1/family_data?owner_member_id=eq.${memberId}`,
       { method: 'DELETE', headers: { ...headers, Prefer: 'return=minimal' } }
     );
     if (!dataRes.ok) {
@@ -325,6 +328,23 @@ export default async function handler(req: Request): Promise<Response> {
       const detail = await deleteRes.text().catch(() => '');
       return serverError(`Failed to remove member: ${detail}`, 'setup:removeMember', detail);
     }
+
+    // A bank or school sync can save a row between the two deletes above, and
+    // it now has no owner. Nothing new can be saved for a deleted member.
+    const id = memberId.toLowerCase();
+    const memberKeys = [
+      `simplefin_access_${id}`,
+      `familyos_expenses_${id}`,
+      `familyos_bills_${id}`,
+      `merchant_category_cache_${id}`,
+      `school_grades:${id}`,
+    ].map((key) => `"${key}"`).join(',');
+    const sweepRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/family_data?owner_member_id=is.null&key=in.(${memberKeys})`,
+      { method: 'DELETE', headers: { ...headers, Prefer: 'return=minimal' } }
+    );
+    // The member is already gone, so reporting a failure would be wrong.
+    if (!sweepRes.ok) console.error('setup:removeMember could not check for leftover rows', memberId);
 
     return j({ ok: true });
   }

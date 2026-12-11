@@ -141,19 +141,24 @@ describe('POST /api/setup — removeMember deletes what belonged only to that me
       .mockResolvedValueOnce(jsonRes([{ id: 'super-member-id', household_id: 'h1', role: 'superadmin' }]));
   }
 
-  it('deletes the rows the member owns, then the member', async () => {
+  // No household filter: a household merge moves members but can leave their
+  // rows under the old household.
+  const ownedRows = `family_data?owner_member_id=eq.${TARGET}`;
+  const leftovers = 'family_data?owner_member_id=is.null&key=in.('
+    + `"simplefin_access_${TARGET}","familyos_expenses_${TARGET}","familyos_bills_${TARGET}",`
+    + `"merchant_category_cache_${TARGET}","school_grades:${TARGET}")`;
+
+  it('deletes the rows the member owns, then the member, then anything saved in between', async () => {
     asSuperadmin()
       .mockResolvedValueOnce(jsonRes([{ id: TARGET }]))
+      .mockResolvedValueOnce(jsonRes({}))
       .mockResolvedValueOnce(jsonRes({}))
       .mockResolvedValueOnce(jsonRes({}));
 
     const res = await remove();
 
     expect(res.status).toBe(200);
-    expect(deletes()).toEqual([
-      `family_data?household_id=eq.h1&owner_member_id=eq.${TARGET}`,
-      `household_members?id=eq.${TARGET}`,
-    ]);
+    expect(deletes()).toEqual([ownedRows, `household_members?id=eq.${TARGET}`, leftovers]);
   });
 
   it('keeps the member when their rows cannot be deleted', async () => {
@@ -164,7 +169,37 @@ describe('POST /api/setup — removeMember deletes what belonged only to that me
     const res = await remove();
 
     expect(res.status).toBe(500);
-    expect(deletes()).toEqual([`family_data?household_id=eq.h1&owner_member_id=eq.${TARGET}`]);
+    expect(deletes()).toEqual([ownedRows]);
+  });
+
+  it('still reports the removal when only the final sweep fails', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    asSuperadmin()
+      .mockResolvedValueOnce(jsonRes([{ id: TARGET }]))
+      .mockResolvedValueOnce(jsonRes({}))
+      .mockResolvedValueOnce(jsonRes({}))
+      .mockResolvedValueOnce(jsonRes({ message: 'database unavailable' }, false));
+
+    const res = await remove();
+
+    expect(res.status).toBe(200);
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining('leftover rows'), TARGET);
+    logged.mockRestore();
+  });
+
+  it('refuses self-removal even when the id is sent in capitals', async () => {
+    // The database matches ids in any case, so the check must too.
+    const own = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(jsonRes({ id: 'auth-1', email: 'super@example.com' }))
+      .mockResolvedValueOnce(jsonRes([{ id: own, household_id: 'h1', role: 'superadmin' }]))
+      .mockResolvedValueOnce(jsonRes([{ id: own }]))
+      .mockResolvedValue(jsonRes({}));
+
+    const res = await handler(req({ action: 'removeMember', memberId: own.toUpperCase() }));
+
+    expect(res.status).toBe(400);
+    expect(deletes()).toEqual([]);
   });
 
   it('deletes nothing when the member is not in the caller\'s household', async () => {
