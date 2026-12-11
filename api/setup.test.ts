@@ -147,10 +147,12 @@ describe('POST /api/setup — removeMember deletes what belonged only to that me
   const leftovers = 'family_data?owner_member_id=is.null&key=in.('
     + `"simplefin_access_${TARGET}","familyos_expenses_${TARGET}","familyos_bills_${TARGET}",`
     + `"merchant_category_cache_${TARGET}","school_grades:${TARGET}")`;
+  const privateLeftovers = `family_data?owner_member_id=is.null&key=like.*:owner:${TARGET}`;
 
   it('deletes the rows the member owns, then the member, then anything saved in between', async () => {
     asSuperadmin()
       .mockResolvedValueOnce(jsonRes([{ id: TARGET }]))
+      .mockResolvedValueOnce(jsonRes({}))
       .mockResolvedValueOnce(jsonRes({}))
       .mockResolvedValueOnce(jsonRes({}))
       .mockResolvedValueOnce(jsonRes({}));
@@ -158,7 +160,7 @@ describe('POST /api/setup — removeMember deletes what belonged only to that me
     const res = await remove();
 
     expect(res.status).toBe(200);
-    expect(deletes()).toEqual([ownedRows, `household_members?id=eq.${TARGET}`, leftovers]);
+    expect(deletes()).toEqual([ownedRows, `household_members?id=eq.${TARGET}`, leftovers, privateLeftovers]);
   });
 
   it('keeps the member when their rows cannot be deleted', async () => {
@@ -172,17 +174,19 @@ describe('POST /api/setup — removeMember deletes what belonged only to that me
     expect(deletes()).toEqual([ownedRows]);
   });
 
-  it('still reports the removal when only the final sweep fails', async () => {
+  it('still reports the removal when only the leftover sweeps fail', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     asSuperadmin()
       .mockResolvedValueOnce(jsonRes([{ id: TARGET }]))
       .mockResolvedValueOnce(jsonRes({}))
       .mockResolvedValueOnce(jsonRes({}))
+      .mockResolvedValueOnce(jsonRes({ message: 'database unavailable' }, false))
       .mockResolvedValueOnce(jsonRes({ message: 'database unavailable' }, false));
 
     const res = await remove();
 
     expect(res.status).toBe(200);
+    expect(logged).toHaveBeenCalledTimes(2);
     expect(logged).toHaveBeenCalledWith(expect.stringContaining('leftover rows'), TARGET);
     logged.mockRestore();
   });

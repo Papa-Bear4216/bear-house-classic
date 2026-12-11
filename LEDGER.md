@@ -76,5 +76,5 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 ## 2026-12-11 — Claude Code — Removing a member deletes their own data
 **Metrics:** claude-sonnet-5-5 · tokens `not metered` · wall time `not metered` · 2 files
 - Closes the open item above, which understated it. Removal blanked `family_data.owner_member_id`, and ownerless rows are household-readable: a removed member's SimpleFIN connection, transactions and school grades became visible to everyone.
-- `removeMember` now deletes the member's rows first (and keeps the member if that fails), then sweeps their per-member keys in case a sync saved one in between. A per-member key added later must be added to that sweep list.
+- `removeMember` now deletes the member's rows first (and keeps the member if that fails), then sweeps their per-member keys and `:owner:` private rows in case one was saved in between. A per-member key added later without `:owner:` in it must be added to that sweep list.
 - Checked 2026-12-11: the owner ran a read-only count on the live database and it found no ownerless per-member rows, so earlier removals need no cleanup.

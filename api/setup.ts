@@ -329,8 +329,9 @@ export default async function handler(req: Request): Promise<Response> {
       return serverError(`Failed to remove member: ${detail}`, 'setup:removeMember', detail);
     }
 
-    // A bank or school sync can save a row between the two deletes above, and
-    // it now has no owner. Nothing new can be saved for a deleted member.
+    // A bank sync, school sync or private item can be saved between the two
+    // deletes above, and that row now has no owner. Nothing new can be saved
+    // for a deleted member.
     const id = memberId.toLowerCase();
     const memberKeys = [
       `simplefin_access_${id}`,
@@ -339,12 +340,14 @@ export default async function handler(req: Request): Promise<Response> {
       `merchant_category_cache_${id}`,
       `school_grades:${id}`,
     ].map((key) => `"${key}"`).join(',');
-    const sweepRes = await fetch(
-      `${SUPABASE_URL}/rest/v1/family_data?owner_member_id=is.null&key=in.(${memberKeys})`,
-      { method: 'DELETE', headers: { ...headers, Prefer: 'return=minimal' } }
-    );
-    // The member is already gone, so reporting a failure would be wrong.
-    if (!sweepRes.ok) console.error('setup:removeMember could not check for leftover rows', memberId);
+    for (const filter of [`key=in.(${memberKeys})`, `key=like.*:owner:${id}`]) {
+      const sweepRes = await fetch(
+        `${SUPABASE_URL}/rest/v1/family_data?owner_member_id=is.null&${filter}`,
+        { method: 'DELETE', headers: { ...headers, Prefer: 'return=minimal' } }
+      );
+      // The member is already gone, so reporting a failure would be wrong.
+      if (!sweepRes.ok) console.error('setup:removeMember could not check for leftover rows', memberId);
+    }
 
     return j({ ok: true });
   }
