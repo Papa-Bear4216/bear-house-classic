@@ -304,6 +304,19 @@ export default async function handler(req: Request): Promise<Response> {
       return j({ error: 'No member with that id in your household' }, 404);
     }
 
+    // Delete the rows this member owns first: private items, bank connection
+    // and transactions. Deleting the member only blanks owner_member_id, and
+    // a row with no owner is readable by the whole household. If this fails,
+    // keep the member so their data stays private and removal can be retried.
+    const dataRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/family_data?household_id=eq.${caller.household_id}&owner_member_id=eq.${memberId}`,
+      { method: 'DELETE', headers: { ...headers, Prefer: 'return=minimal' } }
+    );
+    if (!dataRes.ok) {
+      const detail = await dataRes.text().catch(() => '');
+      return serverError(`Failed to delete member data: ${detail}`, 'setup:removeMember', detail);
+    }
+
     const deleteRes = await fetch(
       `${SUPABASE_URL}/rest/v1/household_members?id=eq.${memberId}`,
       { method: 'DELETE', headers: { ...headers, Prefer: 'return=minimal' } }

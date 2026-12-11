@@ -125,6 +125,58 @@ describe('POST /api/setup — updateRole clears a stale device-control grant', (
   });
 });
 
+describe('POST /api/setup — removeMember deletes what belonged only to that member', () => {
+  // The database blanks owner_member_id when a member is deleted, and a row
+  // with no owner is readable by the whole household. That would include the
+  // member's bank connection and transactions.
+  const TARGET = '55555555-5555-4555-8555-555555555555';
+  const remove = () => handler(req({ action: 'removeMember', memberId: TARGET }));
+  const deletes = () => vi.mocked(fetch).mock.calls
+    .filter(([, init]) => init?.method === 'DELETE')
+    .map(([url]) => String(url).split('/rest/v1/')[1]);
+
+  function asSuperadmin() {
+    return vi.mocked(fetch)
+      .mockResolvedValueOnce(jsonRes({ id: 'auth-1', email: 'super@example.com' }))
+      .mockResolvedValueOnce(jsonRes([{ id: 'super-member-id', household_id: 'h1', role: 'superadmin' }]));
+  }
+
+  it('deletes the rows the member owns, then the member', async () => {
+    asSuperadmin()
+      .mockResolvedValueOnce(jsonRes([{ id: TARGET }]))
+      .mockResolvedValueOnce(jsonRes({}))
+      .mockResolvedValueOnce(jsonRes({}));
+
+    const res = await remove();
+
+    expect(res.status).toBe(200);
+    expect(deletes()).toEqual([
+      `family_data?household_id=eq.h1&owner_member_id=eq.${TARGET}`,
+      `household_members?id=eq.${TARGET}`,
+    ]);
+  });
+
+  it('keeps the member when their rows cannot be deleted', async () => {
+    asSuperadmin()
+      .mockResolvedValueOnce(jsonRes([{ id: TARGET }]))
+      .mockResolvedValueOnce(jsonRes({ message: 'database unavailable' }, false));
+
+    const res = await remove();
+
+    expect(res.status).toBe(500);
+    expect(deletes()).toEqual([`family_data?household_id=eq.h1&owner_member_id=eq.${TARGET}`]);
+  });
+
+  it('deletes nothing when the member is not in the caller\'s household', async () => {
+    asSuperadmin().mockResolvedValueOnce(jsonRes([]));
+
+    const res = await remove();
+
+    expect(res.status).toBe(404);
+    expect(deletes()).toEqual([]);
+  });
+});
+
 describe('POST /api/setup — startChildConsent', () => {
   it('returns the Stripe checkout URL for a superadmin starting parental consent', async () => {
     const fetchMock = vi.mocked(fetch);
