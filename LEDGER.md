@@ -77,4 +77,4 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 **Metrics:** claude-sonnet-5-5 · tokens `not metered` · wall time `not metered` · 2 files
 - Closes the open item above, which understated it. Removal blanked `family_data.owner_member_id`, and ownerless rows are household-readable: a removed member's SimpleFIN connection, transactions and school grades became visible to everyone.
 - `removeMember` now deletes the member's rows first (and keeps the member if that fails), then sweeps their per-member keys in case a sync saved one in between. A per-member key added later must be added to that sweep list.
-- Open: rows left by removals made before this fix are not cleaned up, and the live database has not been checked for them.
+- Checked 2026-12-11: the owner ran a read-only count on the live database and it found no ownerless per-member rows, so earlier removals need no cleanup.
